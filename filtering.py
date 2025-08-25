@@ -30,6 +30,115 @@ def dYdlambda(Y, lam, m_chi_in, Temp):
 
 
 def lambda_sols(zmax, pmax, m_chi_in, Temp, z_inf, plot=True):
+    N_lam = 1001
+    N_curves_in = 50
+
+    lam_in = np.zeros((N_curves_in, N_lam))
+    p_sols_in = np.zeros((N_curves_in, N_lam))
+    z_sols_in = np.zeros((N_curves_in, N_lam))
+
+    lam_out = np.zeros((N_curves_in, N_lam))
+    p_sols_out = np.zeros((N_curves_in, N_lam))
+    z_sols_out = np.zeros((N_curves_in, N_lam))
+
+    lam_try = np.linspace(0, 0.0000005, N_lam)
+
+    p0_in = np.linspace(pmax/80, pmax, N_curves_in)[::-1]
+
+    for index, p0 in enumerate(-p0_in):
+
+        # if p0 == 0:
+        #     continue
+
+        z0 = zmax
+
+        # i_at_z = (np.abs(z_sols_in[index] - z_inf)).argmin()
+        # p0 = -p_sols_in[index, 0]
+
+        lam_out[index] = lam_try
+        while True:
+            sol = odeint(dYdlambda, (z_inf, p0), lam_out[index], args=(m_chi_in, Temp))
+            z_last = sol[-1, 0]
+            if z_last < -zmax and z_last > -zmax*1.2:
+                break
+            elif z_last > -zmax:
+                lam_out[index] *= 5
+            else:
+                lam_out[index] /= 1.2
+
+        z_sols_out[index, :] = sol[:, 0]
+        p_sols_out[index, :] = sol[:, 1]
+
+        if plot:
+            plt.plot(sol[:, 0], sol[:, 1])
+
+    for index in range(N_curves_in):
+
+        lam_in[index] = lam_out[index]
+
+        z0 = -zmax
+        i_at_z = -1  # (np.abs(z_sols_out[index] + z_inf)).argmin()
+        p0 = -p_sols_out[index, i_at_z]
+
+        sol = odeint(dYdlambda, (z0, p0), lam_in[index], args=(m_chi_in, Temp))
+
+        z_sols_in[index, :] = sol[:, 0]
+        p_sols_in[index, :] = sol[:, 1]
+
+        if plot:
+            plt.plot(sol[:, 0], sol[:, 1])
+
+    pmid = p_sols_in[-1, 0]
+    print(pmid)
+
+    N_curves_inout = 30
+    lam_inout = np.zeros((N_curves_inout, N_lam))
+    p_sols_inout = np.zeros((N_curves_inout, N_lam))
+    z_sols_inout = np.zeros((N_curves_inout, N_lam))
+    p0_inout = np.linspace(0, pmid, N_curves_inout+2)[::-1]
+
+    for index, p0 in enumerate(p0_inout[1:-1]):
+
+        if p0 == 0:
+            continue
+
+        z_0 = -zmax
+
+        lam_out[index] = lam_try
+        while True:
+            sol = odeint(dYdlambda, (z_0, p0), lam_out[index], args=(m_chi_in, Temp))
+            z_last = sol[:, 0]
+            if z_last < -zmax and z_last > -zmax*1.2:
+                break
+            elif z_last > -zmax:
+                lam_out[index] *= 5
+            else:
+                lam_out[index] /= 1.2
+
+        z_sols_inout[index, :] = sol[:, 0]
+        p_sols_inout[index, :] = sol[:, 1]
+
+        if plot:
+            plt.plot(sol[:, 0], sol[:, 1])
+
+    if plot:
+        plt.xlim(-z_inf*1.4, z_inf*1.4)
+        # plt.ylim(-100,100)
+        plt.savefig("lambda_sols.png")
+        plt.show()
+
+    # p_sols_in = p_sols_in[:, ::-1]
+    # z_sols_in = z_sols_in[:, ::-1]
+
+    # lam = np.vstack((lam_in[:, ::-1], lam_inout))
+    lam = np.vstack((lam_in, lam_inout))
+    z_sols_in = np.vstack((z_sols_in, z_sols_inout))
+    p_sols_in = np.vstack((p_sols_in, p_sols_inout))
+
+    return z_sols_in, p_sols_in, z_sols_out, p_sols_out, lam
+
+
+def lambda_sols_m32GeV(zmax, pmax, m_chi_in, Temp, z_inf, plot=True):
 
     N_lam = 1001
     N_curves_in = 50
