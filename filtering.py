@@ -59,7 +59,7 @@ def lambda_sols(zmax, pmax, m_chi_in, Temp, z_inf, plot=True):
         while True:
             sol = odeint(dYdlambda, (z_inf, p0), lam_out[index], args=(m_chi_in, Temp))
             z_last = sol[-1, 0]
-            if z_last < -zmax and z_last > -zmax*1.2:
+            if z_last <= -zmax and z_last >= -zmax*1.2:
                 break
             elif z_last > -zmax:
                 lam_out[index] *= 5
@@ -104,16 +104,16 @@ def lambda_sols(zmax, pmax, m_chi_in, Temp, z_inf, plot=True):
 
         z_0 = -zmax
 
-        lam_out[index] = lam_try
+        lam_inout[index] = lam_try
         while True:
-            sol = odeint(dYdlambda, (z_0, p0), lam_out[index], args=(m_chi_in, Temp))
-            z_last = sol[:, 0]
-            if z_last < -zmax and z_last > -zmax*1.2:
+            sol = odeint(dYdlambda, (z_0, p0), lam_inout[index], args=(m_chi_in, Temp))
+            z_last = sol[-1, 0]
+            if z_last <= -zmax and z_last >= -zmax*1.2:
                 break
             elif z_last > -zmax:
-                lam_out[index] *= 5
+                lam_inout[index] *= 5
             else:
-                lam_out[index] /= 1.2
+                lam_inout[index] /= 1.2
 
         z_sols_inout[index, :] = sol[:, 0]
         p_sols_inout[index, :] = sol[:, 1]
@@ -126,7 +126,7 @@ def lambda_sols(zmax, pmax, m_chi_in, Temp, z_inf, plot=True):
         # plt.ylim(-100,100)
         plt.savefig("lambda_sols.png")
         plt.show()
-
+    
     # p_sols_in = p_sols_in[:, ::-1]
     # z_sols_in = z_sols_in[:, ::-1]
 
@@ -409,6 +409,7 @@ def solve_A(z_sols_in, p_sols_in, z_sols_out, p_sols_out, I, lam_in, zmax, m_chi
     for i in range(len(z_sols_in)):
         lam = lam_in[i]
         z = z_sols_in[i]
+        print("in", i)
         z_func = interp1d(lam, z, kind="quadratic", fill_value="extrapolate")
         pz_func = interp1d(lam, p_sols_in[i], kind="quadratic", fill_value="extrapolate")
         A0 = 1
@@ -420,6 +421,7 @@ def solve_A(z_sols_in, p_sols_in, z_sols_out, p_sols_out, I, lam_in, zmax, m_chi
     for i in range(len(z_sols_out)):
         lam = lam_in[i]
         z = z_sols_out[i]
+        print("out", i)
         z_func = interp1d(lam, z, kind="quadratic", fill_value="extrapolate")
         pz_func = interp1d(lam, p_sols_out[i], kind="quadratic", fill_value="extrapolate")
         i_at_z = (np.abs(z_sols_in[i] - zmax)).argmin()
@@ -1096,7 +1098,7 @@ def dm_abundance(Temp, m_chi_in, m_phi, v_w, g, y, zmax, pmax):
     z_inf = zmax
 
     z_sols_in, p_sols_in, z_sols_out, p_sols_out, lam = lambda_sols(zmax, pmax, m_chi_in, Temp, z_inf, plot=False)
-    print(z_sols_out)
+    # print(z_sols_out)
 
     # t1 = time.time()
     # res_khikhibar_khikhibar, z, pz = integrate_2D(I_khikhibar_khikhibar, zmax, pmax, m_chi_in, m_phi, y, Temp, pxy_max, p2_max)
@@ -1176,22 +1178,6 @@ def dm_abundance(Temp, m_chi_in, m_phi, v_w, g, y, zmax, pmax):
 
 # VELOCITY DEPENDENCE CALCULATION
 # in GeVs
-m_chi_in = 32*10**3
-Temp = 10**3
-v_w = 0.01
-zmax = 0.5 * 10**-3
-pmax = 80 * 10**3
-g = 2
-m_phi = 10**3
-y = 2
-v_w_list = np.arange(1, 11)*0.01
-r_a_list = velocity_dependence(Temp, m_chi_in, m_phi, v_w_list, g, y, zmax, pmax)
-print(v_w_list)
-print(r_a_list)
-exit()
-
-# MASS DEPENDENCE CALCULATION
-# in GeVs
 # m_chi_in = 32*10**3
 # Temp = 10**3
 # v_w = 0.01
@@ -1200,10 +1186,42 @@ exit()
 # g = 2
 # m_phi = 10**3
 # y = 2
-# m_chi_in_list = (np.arange(20, 36))*10**3
-# dm_list = np.empty((len(m_chi_in_list)))
-# for i, m_chi_in in enumerate(m_chi_in_list):
-#     dm_list[i] = dm_abundance(Temp, m_chi_in, m_phi, v_w, g, y, zmax, pmax)
+# v_w_list = np.arange(1, 11)*0.01
+# r_a_list = velocity_dependence(Temp, m_chi_in, m_phi, v_w_list, g, y, zmax, pmax)
+# print(v_w_list)
+# print(r_a_list)
+# exit()
+
+# MASS DEPENDENCE CALCULATION
+# in GeVs
+m_chi_in = 32*10**3
+Temp = 10**3
+v_w = 0.01
+zmax = 0.5 * 10**-3
+pmax = 80 * 10**3
+g = 2
+m_phi = 10**3
+y = 2
+m_chi_in_list = (np.arange(20, 36))*10**3
+dm_list = np.empty((len(m_chi_in_list)))
+for i, m_chi_in in enumerate(m_chi_in_list):
+    dm_list[i] = dm_abundance(Temp, m_chi_in, m_phi, v_w, g, y, zmax, pmax)
+print(m_chi_in_list, dm_list)
+exit()
+
+Temp = 1#0**3
+v_w = 0.01
+zmax = 0.5 #* 10**-3
+pmax = 80 #* 10**3
+g = 2
+m_phi = 1#0**3
+y = 2
+m_chi_in_list = (np.arange(15, 30))#*10**3
+dm_list = np.empty((len(m_chi_in_list)))
+for i, m_chi_in in enumerate(m_chi_in_list):
+    dm_list[i] = dm_abundance(Temp, m_chi_in, m_phi, v_w, g, y, zmax, pmax)
+print(m_chi_in_list, dm_list)
+exit()
 
 # # [20000 21000 22000 23000 24000 25000 26000 27000 28000 29000 30000 31000
 # #  32000 33000 34000 35000]
