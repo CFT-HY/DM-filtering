@@ -409,19 +409,19 @@ def solve_A(z_sols_in, p_sols_in, z_sols_out, p_sols_out, I, lam_in, zmax, m_chi
     for i in range(len(z_sols_in)):
         lam = lam_in[i]
         z = z_sols_in[i]
-        print("in", i)
+        # print("in", i)
         z_func = interp1d(lam, z, kind="quadratic", fill_value="extrapolate")
         pz_func = interp1d(lam, p_sols_in[i], kind="quadratic", fill_value="extrapolate")
         A0 = 1
         sol_A = odeint(dAdlambda, A0, lam, args=(m_chi_in, Temp, v_w, g, z_func, pz_func, I))
-        print(sol_A)
+        # print(sol_A)
         A_sols_in[i] = sol_A[:, 0]
 
     A_sols_out = np.zeros((len(z_sols_out), len(lam_in[0])))
     for i in range(len(z_sols_out)):
         lam = lam_in[i]
         z = z_sols_out[i]
-        print("out", i)
+        # print("out", i)
         z_func = interp1d(lam, z, kind="quadratic", fill_value="extrapolate")
         pz_func = interp1d(lam, p_sols_out[i], kind="quadratic", fill_value="extrapolate")
         i_at_z = (np.abs(z_sols_in[i] - zmax)).argmin()
@@ -898,8 +898,8 @@ def f_chi(pz, pxy, m_chi, Temp, A_interp):
 
 
 def number_density(f, A_interp, g, m_chi, Temp):
-    pxylim = (0, np.inf)
-    pzlim = (0, np.inf)  # multiplying by 2 to get the negative pz
+    pxylim = (0, Temp*200)
+    pzlim = (0, Temp*200)  # multiplying by 2 to get the negative pz
 
     n = 2 * g / (2*np.pi)**2 * dblquad(f,
                                 pzlim[0], pzlim[1],
@@ -1219,6 +1219,7 @@ y = 2
 m_chi_in_list = (np.arange(27, 45))*10**6
 dm_list = np.empty((len(m_chi_in_list)))
 for i, m_chi_in in enumerate(m_chi_in_list):
+    print(m_chi_in)
     dm_list[i] = dm_abundance(Temp, m_chi_in, m_phi, v_w, g, y, zmax, pmax)
 print(m_chi_in_list, dm_list)
 exit()
