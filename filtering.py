@@ -41,7 +41,7 @@ def lambda_sols(zmax, pmax, m_chi_in, Temp, z_inf, plot=True):
     p_sols_out = np.zeros((N_curves_in, N_lam))
     z_sols_out = np.zeros((N_curves_in, N_lam))
 
-    lam_try = np.linspace(0, 0.0000005, N_lam)
+    lam_try = np.linspace(0, zmax*10**-4, N_lam)
 
     p0_in = np.linspace(pmax/80, pmax, N_curves_in)[::-1]
 
@@ -110,10 +110,10 @@ def lambda_sols(zmax, pmax, m_chi_in, Temp, z_inf, plot=True):
             z_last = sol[-1, 0]
             if z_last <= -zmax and z_last >= -zmax*1.2:
                 break
-            elif z_last > -zmax:
-                lam_inout[index] *= 5
-            else:
+            elif z_last < -zmax*1.2 or z_last > zmax:
                 lam_inout[index] /= 1.2
+            else:
+                lam_inout[index] *= 5
 
         z_sols_inout[index, :] = sol[:, 0]
         p_sols_inout[index, :] = sol[:, 1]
@@ -1194,29 +1194,29 @@ def dm_abundance(Temp, m_chi_in, m_phi, v_w, g, y, zmax, pmax):
 
 # MASS DEPENDENCE CALCULATION
 # in GeVs
-m_chi_in = 32*10**3
-Temp = 10**3
-v_w = 0.01
-zmax = 0.5 * 10**-3
-pmax = 80 * 10**3
-g = 2
-m_phi = 10**3
-y = 2
-m_chi_in_list = (np.arange(20, 36))*10**3
-dm_list = np.empty((len(m_chi_in_list)))
-for i, m_chi_in in enumerate(m_chi_in_list):
-    dm_list[i] = dm_abundance(Temp, m_chi_in, m_phi, v_w, g, y, zmax, pmax)
-print(m_chi_in_list, dm_list)
-exit()
+# m_chi_in = 32*10**3
+# Temp = 10**3
+# v_w = 0.01
+# zmax = 0.5 * 10**-3
+# pmax = 80 * 10**3
+# g = 2
+# m_phi = 10**3
+# y = 2
+# m_chi_in_list = (np.arange(20, 36))*10**3
+# dm_list = np.empty((len(m_chi_in_list)))
+# for i, m_chi_in in enumerate(m_chi_in_list):
+#     dm_list[i] = dm_abundance(Temp, m_chi_in, m_phi, v_w, g, y, zmax, pmax)
+# print(m_chi_in_list, dm_list)
+# exit()
 
-Temp = 1#0**3
+Temp = 10**6
 v_w = 0.01
-zmax = 0.5 #* 10**-3
-pmax = 80 #* 10**3
+zmax = 0.5 * 10**-6
+pmax = 80 * 10**6
 g = 2
-m_phi = 1#0**3
+m_phi = 10**6
 y = 2
-m_chi_in_list = (np.arange(15, 30))#*10**3
+m_chi_in_list = (np.arange(27, 45))*10**6
 dm_list = np.empty((len(m_chi_in_list)))
 for i, m_chi_in in enumerate(m_chi_in_list):
     dm_list[i] = dm_abundance(Temp, m_chi_in, m_phi, v_w, g, y, zmax, pmax)
