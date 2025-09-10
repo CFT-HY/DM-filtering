@@ -15,21 +15,70 @@ def mass_chi(z, m_chi_in, Temp):
 
 def derivativez_mass_chi(z, m_chi_in, Temp):
     """
-    d/dz chi mass (function of z)
+    d/dz of chi mass (function of z)
     """
     return 6 * m_chi_in * Temp * (1/np.cosh(12*z*Temp))**2
 
 
-def dYdlambda(Y, lam, m_chi_in, Temp):
+def dYdlambda(Y, lam, mchi_in, T):
     """
-    sets up the the differential equation so they can be solved by odeint
+    Sets up the the differential equation so they can be solved by odeint
     """
     z, p = Y
     return [p,
-            - mass_chi(z, m_chi_in, Temp) * derivativez_mass_chi(z, m_chi_in, Temp)]
+            - mass_chi(z, mchi_in, T) * derivativez_mass_chi(z, mchi_in, T)]
 
 
 def lambda_sols(zmax, pmax, m_chi_in, Temp, z_inf, plot=True):
+    r"""
+    Solves the particle paths in (z, p_z) space.
+    The z axis ranges from -zmax to z_inf, where -zmax is in the false minimum
+    and z_inf is inside a bubble in the true minimum.
+    The momentum p_z ranges from -pmax to pmax.
+
+    Parameters
+    ----------
+    zmax : np.float
+        Defines the range in z.
+    pmax : np.float
+        Defines the range in p_z.
+    m_chi_in : np.float
+        DM mass inside a bubble in the true vacuum.
+    Temp : np.float
+        Temperature.
+    z_inf : np.float
+        Defines the range in z.
+    plot : boolean
+        If True, plots the particle paths as curves in (z, p_z) space
+
+    Returns
+    -------
+    z_sols_in : array
+        Defines the z locations of particle paths that start from outside of
+        the bubble. A 2D array of shape (N_in, Npoints). Npoints gives the
+        numper of points on a specific path and N_in=N_out+N_inout, where
+        N_in is the number of ingoing paths, including those that bounce back,
+        N_out is the number of outgoing paths and N_inout is the number of
+        paths that bounce back.
+    p_sols_in : array
+        Defines the p locations of particle paths that start from outside of
+        the bubble. A 2D array of shape (N_in, Npoints), similar to z_sols_in.
+    z_sols_out : array
+        Defines the p locations of particle paths that start from inside of
+        the bubble. A 2D array of shape (N_out, Npoints).
+    p_sols_out : array
+        Defines the p locations of particle paths that start from inside of
+        the bubble. A 2D array of shape (N_out, Npoints).
+    lam : array
+        Corresponds to particle speed when on a spacific path in (z, p_z)
+        space. A 2D array of shape (N_in, Npoints), where N_in corresponds to
+        particle speeds of the ingoing paths (defined by z_sols_in and
+        p_sols_in). The first N_out of these correspond also to the outgoing
+        particle paths (defined by z_sols_out and p_sols_out). Npoints gives
+        the amount of points on a specific path.
+
+    """
+
     N_lam = 1001
     N_curves_in = 50
 
@@ -47,17 +96,11 @@ def lambda_sols(zmax, pmax, m_chi_in, Temp, z_inf, plot=True):
 
     for index, p0 in enumerate(-p0_in):
 
-        # if p0 == 0:
-        #     continue
-
         z0 = zmax
-
-        # i_at_z = (np.abs(z_sols_in[index] - z_inf)).argmin()
-        # p0 = -p_sols_in[index, 0]
-
         lam_out[index] = lam_try
         while True:
-            sol = odeint(dYdlambda, (z_inf, p0), lam_out[index], args=(m_chi_in, Temp))
+            sol = odeint(dYdlambda, (z_inf, p0), lam_out[index],
+                         args=(m_chi_in, Temp))
             z_last = sol[-1, 0]
             if z_last <= -zmax and z_last >= -zmax*1.2:
                 break
@@ -89,7 +132,6 @@ def lambda_sols(zmax, pmax, m_chi_in, Temp, z_inf, plot=True):
             plt.plot(sol[:, 0], sol[:, 1])
 
     pmid = p_sols_in[-1, 0]
-    print(pmid)
 
     N_curves_inout = 30
     lam_inout = np.zeros((N_curves_inout, N_lam))
@@ -106,7 +148,8 @@ def lambda_sols(zmax, pmax, m_chi_in, Temp, z_inf, plot=True):
 
         lam_inout[index] = lam_try
         while True:
-            sol = odeint(dYdlambda, (z_0, p0), lam_inout[index], args=(m_chi_in, Temp))
+            sol = odeint(dYdlambda, (z_0, p0), lam_inout[index],
+                         args=(m_chi_in, Temp))
             z_last = sol[-1, 0]
             if z_last <= -zmax and z_last >= -zmax*1.2:
                 break
@@ -123,14 +166,9 @@ def lambda_sols(zmax, pmax, m_chi_in, Temp, z_inf, plot=True):
 
     if plot:
         plt.xlim(-z_inf*1.4, z_inf*1.4)
-        # plt.ylim(-100,100)
         plt.savefig("lambda_sols.png")
         plt.show()
-    
-    # p_sols_in = p_sols_in[:, ::-1]
-    # z_sols_in = z_sols_in[:, ::-1]
 
-    # lam = np.vstack((lam_in[:, ::-1], lam_inout))
     lam = np.vstack((lam_in, lam_inout))
     z_sols_in = np.vstack((z_sols_in, z_sols_inout))
     p_sols_in = np.vstack((p_sols_in, p_sols_inout))
@@ -138,266 +176,11 @@ def lambda_sols(zmax, pmax, m_chi_in, Temp, z_inf, plot=True):
     return z_sols_in, p_sols_in, z_sols_out, p_sols_out, lam
 
 
-def lambda_sols_m32GeV(zmax, pmax, m_chi_in, Temp, z_inf, plot=True):
-
-    N_lam = 1001
-    N_curves_in = 50
-
-    lam_in = np.zeros((N_curves_in, N_lam))
-    p_sols_in = np.zeros((N_curves_in, N_lam))
-    z_sols_in = np.zeros((N_curves_in, N_lam))
-
-    lam_out = np.zeros((N_curves_in, N_lam))
-    p_sols_out = np.zeros((N_curves_in, N_lam))
-    z_sols_out = np.zeros((N_curves_in, N_lam))
-
-    lam_try = np.linspace(0, 0.0000005, N_lam)
-
-    p0_in = np.linspace(pmax/80, pmax, N_curves_in)[::-1]
-
-    for index, p0 in enumerate(-p0_in):
-
-        # if p0 == 0:
-        #     continue
-
-        lam_out[index] = lam_try*0.5/((N_curves_in-index)**(2/3))
-
-        # lam_out[index] = lam_try*500000/((N_curves_in-index)**(2/3))
-
-        # lam_out[index] = lam_try*0.3/((N_curves_in-index)**(2/3))
-
-        if (-p0 < 6000):
-            lam_out[index] = lam_out[index]*1.3
-
-        z0 = zmax
-
-        # i_at_z = (np.abs(z_sols_in[index] - z_inf)).argmin()
-        # p0 = -p_sols_in[index, 0]
-
-        sol = odeint(dYdlambda, (z_inf, p0), lam_out[index], args=(m_chi_in, Temp))
-
-        z_sols_out[index, :] = sol[:, 0]
-        p_sols_out[index, :] = sol[:, 1]
-
-        if plot:
-            plt.plot(sol[:, 0], sol[:, 1])
-
-    for index in range(N_curves_in):
-
-        lam_in[index] = lam_out[index]
-
-        z0 = -zmax
-        i_at_z = -1  # (np.abs(z_sols_out[index] + z_inf)).argmin()
-        p0 = -p_sols_out[index, i_at_z]
-
-        sol = odeint(dYdlambda, (z0, p0), lam_in[index], args=(m_chi_in, Temp))
-
-        z_sols_in[index, :] = sol[:, 0]
-        p_sols_in[index, :] = sol[:, 1]
-
-        if plot:
-            plt.plot(sol[:, 0], sol[:, 1])
-
-    pmid = p_sols_in[-1, 0]
-    print(pmid)
-
-    N_curves_inout = 30
-    lam_inout = np.zeros((N_curves_inout, N_lam))
-    p_sols_inout = np.zeros((N_curves_inout, N_lam))
-    z_sols_inout = np.zeros((N_curves_inout, N_lam))
-    p0_inout = np.linspace(0, pmid, N_curves_inout+2)[::-1]
-
-    for index, p0 in enumerate(p0_inout[1:-1]):
-
-        if p0 == 0:
-            continue
-
-        lam_inout[index] = lam_try*4*0.9/(N_curves_inout-index)
-
-        # lam_inout[index] = lam_try*1000000/(N_curves_inout-index)
-
-        # lam_inout[index] = lam_try*2/(N_curves_inout-index)  
-
-        z0 = -zmax
-
-        sol = odeint(dYdlambda, (z0, p0), lam_inout[index], args=(m_chi_in, Temp))
-
-        z_sols_inout[index, :] = sol[:, 0]
-        p_sols_inout[index, :] = sol[:, 1]
-
-        if plot:
-            plt.plot(sol[:, 0], sol[:, 1])
-
-    if plot:
-        plt.xlim(-zmax*10, zmax*10)
-        # plt.ylim(-100,100)
-        plt.savefig("lambda_sols.png")
-        plt.show()
-
-    # p_sols_in = p_sols_in[:, ::-1]
-    # z_sols_in = z_sols_in[:, ::-1]
-
-    # lam = np.vstack((lam_in[:, ::-1], lam_inout))
-    lam = np.vstack((lam_in, lam_inout))
-    z_sols_in = np.vstack((z_sols_in, z_sols_inout))
-    p_sols_in = np.vstack((p_sols_in, p_sols_inout))
-
-    return z_sols_in, p_sols_in, z_sols_out, p_sols_out, lam
-
-
-def lambda_sols2(zmax, pmax, m_chi_in, Temp, z_inf):
-
-    N_lam = 1001
-    N_curves_in = 16
-
-    lam_in = np.zeros((N_curves_in, N_lam))
-    p_sols_in = np.zeros((N_curves_in, N_lam))
-    z_sols_in = np.zeros((N_curves_in, N_lam))
-
-    lam_try = np.linspace(0, 0.0000005, N_lam)
-
-    p0_in = np.linspace(0, pmax, N_curves_in+1)[::-1]
-
-    for index, p0 in enumerate(p0_in):
-
-        if p0 == 0:
-            continue
-
-        lam_in[index] = (lam_try*0.2/((N_curves_in-index)**(2/3)))[::-1]
-
-        z0 = zmax
-
-        sol = odeint(dYdlambda, (z0, p0), lam_in[index], args=(m_chi_in, Temp))
-
-        z_sols_in[index, :] = sol[:, 0]
-        p_sols_in[index, :] = sol[:, 1]
-
-        plt.plot(sol[:, 0], sol[:, 1])
-
-    lam_out = np.zeros((N_curves_in, N_lam))
-    p_sols_out = np.zeros((N_curves_in, N_lam))
-    z_sols_out = np.zeros((N_curves_in, N_lam))
-
-    for index, i in enumerate(range(N_curves_in)):
-
-        lam_out[index] = lam_in[index, ::-1]
-
-        z0 = zmax
-
-        # i_at_z = (np.abs(z_sols_in[index] - z_inf)).argmin()
-        p0 = -p_sols_in[index, 0]
-
-        sol = odeint(dYdlambda, (z_inf, p0), lam_out[index], args=(m_chi_in, Temp))
-
-        z_sols_out[index, :] = sol[:, 0]
-        p_sols_out[index, :] = sol[:, 1]
-
-        plt.plot(sol[:, 0], sol[:, 1])
-
-    pmid = p_sols_in[-1, -1]
-    print(pmid)
-
-    N_curves_inout = 8
-    lam_inout = np.zeros((N_curves_inout, N_lam))
-    p_sols_inout = np.zeros((N_curves_inout, N_lam))
-    z_sols_inout = np.zeros((N_curves_inout, N_lam))
-    p0_inout = np.linspace(0, pmid, N_curves_inout+2)[::-1]
-
-    for index, p0 in enumerate(p0_inout[1:-1]):
-
-        if p0 == 0:
-            continue
-
-        lam_inout[index] = lam_try*0.9/(N_curves_inout-index)
-
-        z0 = -zmax
-
-        sol = odeint(dYdlambda, (z0, p0), lam_inout[index], args=(m_chi_in, Temp))
-
-        z_sols_inout[index, :] = sol[:, 0]
-        p_sols_inout[index, :] = sol[:, 1]
-
-        plt.plot(sol[:, 0], sol[:, 1])
-
-    plt.xlim(-zmax*10, zmax*10)
-    # plt.ylim(-100,100)
-    plt.savefig("lambda_sols.png")
-    plt.show()
-
-    p_sols_in = p_sols_in[:, ::-1]
-    z_sols_in = z_sols_in[:, ::-1]
-
-    lam = np.vstack((lam_in[:, ::-1], lam_inout))
-    z_sols_in = np.vstack((z_sols_in, z_sols_inout))
-    p_sols_in = np.vstack((p_sols_in, p_sols_inout))
-
-    return z_sols_in, p_sols_in, z_sols_out, p_sols_out, lam
-
-
-def lambda_sols1(zmax, pmax, m_chi_in, Temp, z_inf):
-
-    N_lam = 1001
-    N_curves_in = 16
-
-    lam_in = np.zeros((N_curves_in, N_lam))
-    p_sols_in = np.zeros((N_curves_in, N_lam))
-    z_sols_in = np.zeros((N_curves_in, N_lam))
-
-    lam_try = np.linspace(0, 0.0000005, N_lam)
-
-    i_pass = -1
-
-    p0_in = np.linspace(0, pmax, N_curves_in+1)[::-1]
-
-    for index, p0 in enumerate(p0_in):
-
-        if p0 == 0:
-            continue
-
-        lam_in[index] = lam_try*0.7/(N_curves_in-index)
-
-        z0 = -zmax
-
-        sol = odeint(dYdlambda, (z0, p0), lam_in[index], args=(m_chi_in, Temp))
-
-        z_sols_in[index, :] = sol[:, 0]
-        p_sols_in[index, :] = sol[:, 1]
-
-        if z_sols_in[index, -1] < 0 and i_pass == -1:
-            i_pass = index
-
-        plt.plot(sol[:, 0], sol[:, 1])
-
-    lam_out = np.zeros((i_pass, N_lam))
-    p_sols_out = np.zeros((i_pass, N_lam))
-    z_sols_out = np.zeros((i_pass, N_lam))
-
-    for index, i in enumerate(range(i_pass)):
-
-        lam_out[index] = lam_in[index]
-
-        z0 = zmax
-
-        i_at_z = (np.abs(z_sols_in[index] - z_inf)).argmin()
-        p0 = -p_sols_in[index, i_at_z]
-
-        sol = odeint(dYdlambda, (z_inf, p0), lam_out[index], args=(m_chi_in, Temp))
-
-        z_sols_out[index, :] = sol[:, 0]
-        p_sols_out[index, :] = sol[:, 1]
-
-        plt.plot(sol[:, 0], sol[:, 1])
-
-    plt.xlim(-zmax*10, zmax*10)
-    # plt.ylim(-100,100)
-    plt.savefig("lambda_sols.png")
-    plt.show()
-
-    return z_sols_in, p_sols_in, z_sols_out, p_sols_out, lam_in
-
-
-def dAdlambda(A, lam, m_chi_in, Temp, v_w, g, z_func, pz_func, I):
-    dAdl = mass_chi(z_func(lam), m_chi_in, Temp) * (v_w/Temp) * derivativez_mass_chi(z_func(lam), m_chi_in, Temp) * A \
+def dAdlambda(A, lam, mchi_in, Temp, v_w, g, z_func, pz_func, I):
+    """
+    Sets up the the differential equation so it can be solved by odeint
+    """
+    dAdl = mass_chi(z_func(lam), mchi_in, Temp) * (v_w/Temp) * derivativez_mass_chi(z_func(lam), mchi_in, Temp) * A \
             - (A-1) * g/((2*np.pi)**2 * 2 * Temp) * I((z_func(lam), pz_func(lam))) * np.exp(-v_w*pz_func(lam)/Temp)
 
     return dAdl
@@ -409,24 +192,25 @@ def solve_A(z_sols_in, p_sols_in, z_sols_out, p_sols_out, I, lam_in, zmax, m_chi
     for i in range(len(z_sols_in)):
         lam = lam_in[i]
         z = z_sols_in[i]
-        # print("in", i)
         z_func = interp1d(lam, z, kind="quadratic", fill_value="extrapolate")
-        pz_func = interp1d(lam, p_sols_in[i], kind="quadratic", fill_value="extrapolate")
+        pz_func = interp1d(lam, p_sols_in[i],
+                           kind="quadratic", fill_value="extrapolate")
         A0 = 1
-        sol_A = odeint(dAdlambda, A0, lam, args=(m_chi_in, Temp, v_w, g, z_func, pz_func, I))
-        # print(sol_A)
+        sol_A = odeint(dAdlambda, A0, lam,
+                       args=(m_chi_in, Temp, v_w, g, z_func, pz_func, I))
         A_sols_in[i] = sol_A[:, 0]
 
     A_sols_out = np.zeros((len(z_sols_out), len(lam_in[0])))
     for i in range(len(z_sols_out)):
         lam = lam_in[i]
         z = z_sols_out[i]
-        # print("out", i)
         z_func = interp1d(lam, z, kind="quadratic", fill_value="extrapolate")
-        pz_func = interp1d(lam, p_sols_out[i], kind="quadratic", fill_value="extrapolate")
+        pz_func = interp1d(lam, p_sols_out[i],
+                           kind="quadratic", fill_value="extrapolate")
         i_at_z = (np.abs(z_sols_in[i] - zmax)).argmin()
         A0 = A_sols_in[i, i_at_z]
-        sol_A = odeint(dAdlambda, A0, lam, args=(m_chi_in, Temp, v_w, g, z_func, pz_func, I))
+        sol_A = odeint(dAdlambda, A0, lam,
+                       args=(m_chi_in, Temp, v_w, g, z_func, pz_func, I))
         A_sols_out[i] = sol_A[:, 0]
 
     return A_sols_in, A_sols_out
@@ -453,7 +237,7 @@ def arccot(x):
 
 def I_deltaf(p, p_perp, Sigma, A, mchi, T, z):
     # any constants in the integral cancel out in the division
-    if A==1:
+    if A == 1:
         Integrand = p_perp * Sigma((z, p)) * np.exp(-np.sqrt(p**2 + p_perp**2 + mchi**2)/T)
     else:
         Integrand = p_perp * A((z, p)) * Sigma((z, p)) * np.exp(-np.sqrt(p**2 + p_perp**2 + mchi**2)/T)
@@ -490,9 +274,9 @@ def g_for_delta_f(Sigma, A, zmax, pmax, Temp, m_chi_in):
 def recursion(Sigma, A, zmax, pmax, Temp, m_chi_in):
     # while True:
     g = g_for_delta_f(Sigma, A, zmax, pmax, Temp, m_chi_in)
-    
+
     A_interp = interpolate2D_A(z_sols_in, p_sols_in, z_sols_out, p_sols_out, A_sols_in, A_sols_out)
-        
+
     return g
 
 
@@ -564,7 +348,7 @@ def I_khikhibar_phiphi(pxy, p2, pz, mchi, mphi, y, Temp):
                 (- np.sqrt(pxy**2 + pz**2 + mchi**2)
                  - np.sqrt(p2**2 + mchi**2)
                  + np.sqrt(pz**2 + mchi**2)
-                )/Temp
+            )/Temp
             )
         * pxy
     ) * (
@@ -613,12 +397,8 @@ def I_khikhi_khikhi(pxy, p2, pz, mchi, mphi, y, Temp):
     else:
         Gp = G_khikhi_khikhi(sp, mchi, mphi, y)
 
-    # Gm = G_khikhi_khikhi(sm, mchi, mphi, y)
-    # Gp = G_khikhi_khikhi(sp, mchi, mphi, y)
-
     Integrand = (
         Temp / np.sqrt(pxy**2 + pz**2)
-        # * np.exp(-(p2**2) / (2 * mchi * Temp) + (-(pxy**2)) / (2 * mchi * Temp))
         * np.exp(
                 (- np.sqrt(pxy**2 + pz**2 + mchi**2)
                  - np.sqrt(p2**2 + mchi**2)
@@ -709,12 +489,8 @@ def I_khikhibar_khikhibar(pxy, p2, pz, mchi, mphi, y, Temp):
     #     print("is ok")
     #     Gp = 0
 
-    # Gm = G_khikhibar_khikhibar(sm, mchi, mphi, y)
-    # Gp = G_khikhibar_khikhibar(sp, mchi, mphi, y)
-
     Integrand = (
         Temp / np.sqrt(pxy**2 + pz**2)
-        # * np.exp(-(p2**2) / (2 * mchi * Temp) + (-(pxy**2)) / (2 * mchi * Temp))
         * np.exp(
                 (- np.sqrt(pxy**2 + pz**2 + mchi**2)
                  - np.sqrt(p2**2 + mchi**2)
@@ -818,7 +594,11 @@ def I_khiphi_khiphi(pxy, p2, pz, mchi, mphi, y, Temp):
 
 
 def interpolate_I(z, p, Int):
-    I_func = RegularGridInterpolator((z, p), Int, method="slinear", bounds_error=False, fill_value=None)
+    """
+    Interpolates a function in (z, p_z) space.
+    """
+    I_func = RegularGridInterpolator((z, p), Int, method="slinear",
+                                     bounds_error=False, fill_value=None)
     return I_func
 
 
@@ -836,12 +616,15 @@ def integrate_2D(Int, zmax, pz_max, m_chi_in, mphi, y, Temp, pxy_max, p2_max):
         print(z_i)
         m_chi = mass_chi(z_i, m_chi_in, Temp)
         for j, pz_j in enumerate(pz):
-            print(pz_j)
-            # t1 = time.time()
+            # pz has mirror symmetry around 0
+            if j > len(pz)/2:
+                continue
             res[i, j] = dblquad(Int,
                                 p2lim[0], p2lim[1],
                                 pxylim[0], pxylim[1],
                                 args=(pz_j, m_chi, mphi, y, Temp))[0]
+            if j < len(pz)/2:
+                res[i, -j-1] = res[i, j]
             # print(j, time.time()-t1)
 
     return res, z, pz
@@ -855,9 +638,9 @@ def integrate_2D_point(Int, z_point, pz_point, m_chi_in, mphi, y, Temp, pxy_max,
     m_chi = mass_chi(z_point, m_chi_in, Temp)
 
     res = dblquad(Int,
-                        p2lim[0], p2lim[1],
-                        pxylim[0], pxylim[1],
-                        args=(pz_point, m_chi, mphi, y, Temp))[0]
+                    p2lim[0], p2lim[1],
+                    pxylim[0], pxylim[1],
+                    args=(pz_point, m_chi, mphi, y, Temp))[0]
     # print(j, time.time()-t1)
 
     return res
@@ -888,8 +671,9 @@ def integrate_3D(Int, zmax, pz_max, m_chi_in, mphi, y, Temp, pxy_max, p2_max):
     return res, z, pz
 
 
-def interpolate_A(A_end, p_list):
-    A_interp = interp1d(p_list, A_end, kind='quadratic', fill_value='extrapolate')
+def interpolate_A_in(A_end, p_list):
+    A_interp = interp1d(p_list, A_end,
+                        kind='quadratic', fill_value='extrapolate')
     return A_interp
 
 
@@ -908,7 +692,7 @@ def number_density(f, A_interp, g, m_chi, Temp):
     return n
 
 
-def DM_abundance(n, m_chi, g, Temp):
+def DM_abundance(n, m_chi, Temp):
     T0 = 2.35 * 10**-13
     g_star = 100
     g_star_0 = 3.9
@@ -916,6 +700,11 @@ def DM_abundance(n, m_chi, g, Temp):
     n0 = n * g_star_0 * T0**3 / (g_star * Temp**3)
     a = m_chi * n0 * (5.06*10**13)**3 / pc
     return a
+
+
+def interpolate_dm(Temp, m_chi, dm):
+    Interp = RegularGridInterpolator((Temp, m_chi), dm, method="slinear", bounds_error=False, fill_value=None)
+    return Interp
 
 
 def velocity_dependence(Temp, m_chi_in, m_phi, v_w_list, g, y, zmax, pmax):
@@ -977,10 +766,6 @@ def velocity_dependence(Temp, m_chi_in, m_phi, v_w_list, g, y, zmax, pmax):
         A_all = np.vstack((A_sols_in, A_sols_out))
 
         Amax = np.amax([A_sols_in.max(), A_sols_out.max()])
-        # for i in range(len(z_all)):
-        #     plt.scatter(z_all[i], p_all[i], c=cm.viridis(np.abs(A_all[i]/Amax)))
-
-        # plt.show()
 
         # # f = interp2d(z_all.flat, p_all.flat, A_all.flat, kind="linear", bounds_error=False)
         # f = CloughTocher2DInterpolator(list(zip((z_all*10**3).flat, (p_all*10**-3).flat)), A_all.flat)
@@ -1013,24 +798,13 @@ def velocity_dependence(Temp, m_chi_in, m_phi, v_w_list, g, y, zmax, pmax):
 
         pz_endlist = p_sols_out[:, 0]
         A_endlist = A_sols_out[:, 0]
-
-        # plt.plot(pz_endlist, A_endlist)
-        # plt.xlabel("pz")
-        # plt.ylabel("A")
-        # plt.savefig("A(pz)_at_broken_phase_y{}_vw{}.png".format(y,v_w))
-        # plt.show()
-
-        A_interp = interpolate_A(A_endlist, -pz_endlist)
-        pz_list = np.arange(0, 80000, 1000)
-        # plt.plot(pz_list, A_interp(pz_list))
-        # plt.show()
+        A_interp = interpolate_A_in(A_endlist, -pz_endlist)
 
         n_chi = number_density(f_chi, A_interp, g, m_chi_in, Temp)
         print(n_chi)
-
         n_chi_and_chibar = n_chi*2
 
-        dm = DM_abundance(n_chi_and_chibar, m_chi_in, g, Temp)
+        dm = DM_abundance(n_chi_and_chibar, m_chi_in, Temp)
         print(dm)
 
         r_a_list[index] = dm
@@ -1050,11 +824,10 @@ def velocity_dependence(Temp, m_chi_in, m_phi, v_w_list, g, y, zmax, pmax):
 
 def plot_A(A_sols_in, A_sols_out, z_sols_in, z_sols_out, p_sols_in, p_sols_out, plot_trajectories=False):
     Amax = np.amax([A_sols_in.max(), A_sols_out.max()])
-    # Amax = np.amin([Amax, 3])
 
     for i in range(len(z_sols_in)):
         # plt.scatter(z_sols_in[i], p_sols_in[i],s=20*10, c=cm.viridis(np.abs(A_sols_in[i]/Amax)))
-        plt.scatter(z_sols_in[i], p_sols_in[i],s=20*14, c=cm.viridis(np.abs((A_sols_in[i]-1)/(Amax-1))))
+        plt.scatter(z_sols_in[i], p_sols_in[i], s=20*14, c=cm.viridis(np.abs((A_sols_in[i]-1)/(Amax-1))))
 
     for i in range(len(z_sols_out)):
         plt.scatter(z_sols_out[len(z_sols_out)-1-i], p_sols_out[len(z_sols_out)-1-i], s=20*14, c=cm.viridis(np.abs((A_sols_out[len(z_sols_out)-1-i]-1)/(Amax-1))))
@@ -1143,38 +916,39 @@ def dm_abundance(Temp, m_chi_in, m_phi, v_w, g, y, zmax, pmax):
 
     # plot_A(A_sols_in, A_sols_out, z_sols_in, z_sols_out, p_sols_in, p_sols_out, True)
 
-    z_all = np.vstack((z_sols_in, z_sols_out))
-    p_all = np.vstack((p_sols_in, p_sols_out))
-    A_all = np.vstack((A_sols_in, A_sols_out))
-
-    Amax = np.amax([A_sols_in.max(), A_sols_out.max()])
-    # for i in range(len(z_all)):
-    #     plt.scatter(z_all[i], p_all[i], c=cm.viridis(np.abs(A_all[i]/Amax)))
-    # plt.show()
-
     pz_endlist = p_sols_out[:, 0]
     A_endlist = A_sols_out[:, 0]
 
-    # plt.plot(pz_endlist, A_endlist)
-    # plt.xlabel("pz")
-    # plt.ylabel("A")
-    # plt.savefig("A(pz)_at_broken_phase_y{}_vw{}.png".format(y,v_w))
-    # plt.show()
-
-    A_interp = interpolate_A(A_endlist, -pz_endlist)
-    pz_list = np.arange(0, 80000, 1000)
-    # plt.plot(pz_list, A_interp(pz_list))
-    # plt.show()
+    A_interp = interpolate_A_in(A_endlist, -pz_endlist)
 
     n_chi = number_density(f_chi, A_interp, g, m_chi_in, Temp)
     print(n_chi)
 
     n_chi_and_chibar = n_chi*2
 
-    dm = DM_abundance(n_chi_and_chibar, m_chi_in, g, Temp)
+    dm = DM_abundance(n_chi_and_chibar, m_chi_in, Temp)
     print(dm)
 
     return dm
+
+
+def dm_T_m_for_v(Temp_range, m_chi_range_div_Temp, v_w, g, y):
+    dm = np.empty((len(Temp_range), len(m_chi_range_div_Temp)))
+    for i, Temp in enumerate(Temp_range):
+        for j, m_chi_in_div_Temp in enumerate(m_chi_range_div_Temp):
+            m_chi_in = m_chi_in_div_Temp * Temp
+            m_phi = Temp
+            zmax = 0.5/Temp
+            pmax = 80*Temp
+            dm[i, j] = dm_abundance(Temp, m_chi_in, m_phi, v_w, g, y, zmax, pmax)
+            print("T", Temp, "mass", m_chi_in, "dm abundance", dm[i, j])
+    print(dm)
+    np.savetxt("dm_v{}.txt".format(v_w), dm)
+    plt.imshow(dm)
+    plt.colorbar()
+    plt.show()
+    return dm
+
 
 # VELOCITY DEPENDENCE CALCULATION
 # in GeVs
@@ -1209,18 +983,28 @@ def dm_abundance(Temp, m_chi_in, m_phi, v_w, g, y, zmax, pmax):
 # print(m_chi_in_list, dm_list)
 # exit()
 
-Temp = 10**6
-v_w = 0.01
-zmax = 0.5 * 10**-6
-pmax = 80 * 10**6
+Temp = np.logspace(1, 6, num=6)
+v_w = 0.44
 g = 2
-m_phi = 10**6
 y = 2
-m_chi_in_list = (np.arange(27, 45))*10**6
+m_chi_in_list = (np.arange(43, 70))
+dm = dm_T_m_for_v(Temp, m_chi_in_list, v_w, g, y)
+exit()
+
+#
+Temp = 10**4
+v_w = 0.24
+zmax = 0.5 / Temp#10**-3
+pmax = 80 * Temp #10**3
+g = 2
+m_phi = Temp #10**3
+y = 2
+m_chi_in_list = (np.arange(42, 50))* Temp #10**3
 dm_list = np.empty((len(m_chi_in_list)))
 for i, m_chi_in in enumerate(m_chi_in_list):
     print(m_chi_in)
     dm_list[i] = dm_abundance(Temp, m_chi_in, m_phi, v_w, g, y, zmax, pmax)
+    print("mass", m_chi_in, "dm abundance", dm_list[i])
 print(m_chi_in_list, dm_list)
 exit()
 
@@ -1273,60 +1057,6 @@ z_inf = zmax
 z_sols_in, p_sols_in, z_sols_out, p_sols_out, lam = lambda_sols(zmax, pmax, m_chi_in, Temp, z_inf)
 print(z_sols_out)
 
-# for i in range(len(z_sols_in)):
-#     # plt.scatter(z_sols_in[i], p_sols_in[i],s=20*10, c=cm.viridis(np.abs(A_sols_in[i]/Amax)))
-#     plt.scatter(z_sols_in[i], p_sols_in[i],s=20*14, c=cm.viridis(np.abs((2-1)/(Amax-1))))
-
-# for i in range(len(z_sols_out)):
-#     plt.scatter(z_sols_out[len(z_sols_out)-1-i], p_sols_out[len(z_sols_out)-1-i],s=20*14, c=cm.viridis(np.abs(1-1/(Amax-1))))
-
-# cb = plt.colorbar(label="A")
-# ticks = cb.get_ticks()
-# cb.ax.set_yticklabels(np.round(ticks*(Amax-1)+1, 4))
-# # plt.show()
-# # cl=cb.set_label("A",fontsize=14)
-# # cl.set_rotation(0)
-# plt.xlabel("$z\ \mathrm{GeV}^{-1}$",fontsize=14)
-# yl=plt.ylabel("$p_z$ [TeV]",fontsize=14, labelpad=-20)
-# yl.set_rotation(0)
-# plt.clim(1,Amax) 
-# plt.xlim(-zmax, zmax)
-# plt.ylim(-pmax, pmax)
-
-# ln=20
-# plt.plot(z_sols_in[ln],p_sols_in[ln],c="black")
-# ln=36
-# plt.plot(z_sols_in[ln],p_sols_in[ln],c="black")
-# ln=60
-# plt.plot(z_sols_in[ln],p_sols_in[ln],c="black")
-# ln=75
-# plt.plot(z_sols_in[ln],p_sols_in[ln],c="black")
-
-# ln=20
-# plt.plot(z_sols_out[ln],p_sols_out[ln],c="black")
-# ln=36
-# plt.plot(z_sols_out[ln],p_sols_out[ln],c="black")
-
-# plt.savefig("Aa_in_curves_y{}_vw{}.pdf".format(y,v_w))
-# plt.show()
-
-# xlon = np.linspace(-0.5 * 10**-3, 0.5 * 10**-3, 20)
-# xlat = np.linspace(80 * 10**3, 80 * 10**3, 20)
-# r = np.zeros((len(xlon), len(xlat)))
-# for i, rlat in enumerate(xlat):
-#     # print(i)
-#     for j, rlon in enumerate(xlon):
-#         r[i,j] = 1#f(rlon, rlat)
-
-# # X, Y = np.meshgrid(xlon, xlat)
-# # r = f(X.flat, Y.flat)
-# # print(-1)
-# plt.imshow(r, extent=[-0.5*10**-3, 0.5*10**-3, -80*10**3, 80*10**3],aspect=6*10**-9)
-# plt.show()
-
-# res, z, pz = integrate_2D(I_khikhibar_phiphi, zmax, pmax, m_chi_in, m_phi, y, Temp, pxy_max, p2_max)
-
-
 # print("khi phi -> khi phi")
 # t1 = time.time()
 # res_khiphi_khiphi, z, pz = integrate_2D(I_khiphi_khiphi, zmax, pmax, m_chi_in, m_phi, y, Temp, pxy_max, p2_max)
@@ -1377,15 +1107,7 @@ Interp_khikhi_khikhi = interpolate_I(z, pz, res_khikhi_khikhi)
 
 z = np.linspace(-zmax, zmax, 101)
 pz = np.linspace(-pmax, pmax, 101)
-
 pz_mesh, z_mesh = np.meshgrid(pz, z)
-print(I_f((-zmax, -pmax)), I_f((zmax, -pmax)))
-
-# print(I_f((-zmax, -pmax)))
-
-plt.imshow(Interp_khikhi_khikhi((z_mesh, pz_mesh)))
-
-plt.show()
 
 A_sols_in, A_sols_out = solve_A(z_sols_in, p_sols_in, z_sols_out, p_sols_out, I_f, lam, zmax, m_chi_in, Temp, v_w, g)
 
@@ -1396,8 +1118,6 @@ plt.show()
 g = g_for_delta_f(Interp_khikhi_khikhi, A_interp, zmax, pmax, Temp, m_chi_in)
 plt.plot(g)
 plt.show()
-
-# plot_A(A_sols_in, A_sols_out, z_sols_in, z_sols_out, p_sols_in, p_sols_out, True)
 
 z_all = np.vstack((z_sols_in, z_sols_out))
 p_all = np.vstack((p_sols_in, p_sols_out))
@@ -1435,80 +1155,4 @@ plt.show()
 #            vmin=1, vmax=Amax)
 # cbar = plt.colorbar(im)
 # # plt.scatter(lon.flat, lat.flat, color='k')
-# plt.show()
-
-pz_endlist = p_sols_out[:, 0]
-A_endlist = A_sols_out[:, 0]
-
-plt.plot(pz_endlist, A_endlist)
-plt.xlabel("pz")
-plt.ylabel("A")
-plt.savefig("A(pz)_at_broken_phase_y{}_vw{}.png".format(y, v_w))
-plt.show()
-
-A_interp = interpolate_A(A_endlist, -pz_endlist)
-pz_list = np.arange(0, 80000, 1000)
-plt.plot(pz_list, A_interp(pz_list))
-plt.show()
-
-n_chi = number_density(f_chi, A_interp, g, m_chi_in, Temp)
-print(n_chi)
-
-n_chi_and_chibar = n_chi*2
-
-dm = DM_abundance(n_chi_and_chibar, m_chi_in, g, Temp)
-print(dm)
-
-r_a = dm
-
-
-print(r_a)
-print(v_w)
-
-# return dm
-
-# check intgral
-
-# res = np.zeros((50))
-# Tlist = np.linspace(1, 50, 50)
-# for i, T in enumerate(Tlist):
-#     pxy_max = 10*T
-#     p2_max = 10*T
-#     pz = 10
-#     pxylim = (0, pxy_max)
-#     p2lim = (0, p2_max)
-#     xlim = (-1, 1)
-#     mchi = 100
-#     m_phi = 40
-#     print(i)
-#     res[i] = 1/((2*np.pi)**6 * 2*mchi**3*T**3) *tplquad(I_khikhibar_phiphi,
-#                     xlim[0], xlim[1],
-#                     p2lim[0], p2lim[1],
-#                     pxylim[0], pxylim[1],
-#                     args=(pz, mchi, m_phi, y, T))[0]
-
-# plt.plot(Tlist, res)
-# plt.show()
-
-m_chi_in = 32#*10**3
-Temp = 1#0**3
-v_w = 0.01
-zmax = 0.5 * 10**-3
-pmax = 80 * 10**3
-g = 2
-m_phi = 10**3
-y = 2
-pxy_max = 10*Temp
-p2_max = 10*Temp
-z_inf = zmax
-
-
-# v_w_list = np.arange(1, 3)*0.01
-# r_a = np.zeros(len(v_w_list))
-# for v_w in v_w_list:
-#     r_a = relic_abundance(m_chi_in, Temp, v_w, zmax, pmax, g, m_phi, y, pxy_max, p2_max, z_inf)
-
-# print(r_a)
-# print(v_w_list)
-# plt.plot(v_w, r_a)
 # plt.show()
