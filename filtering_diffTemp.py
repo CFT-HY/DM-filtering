@@ -224,7 +224,7 @@ def lambda_sols(zmax, pmax, m_chi_in, Temp, z_inf, plot=True):
                 plt.show()
             z_last = sol[-1, 0]
 
-            if z_last <= -zmax and z_last >= -zmax*1.2:
+            if z_last <= -zmax and z_last >= -zmax*1.5:
                 break
             elif z_last > -zmax:
                 lam_out[index] *= 5
@@ -257,7 +257,7 @@ def lambda_sols(zmax, pmax, m_chi_in, Temp, z_inf, plot=True):
             if i > 200:
                 plt.plot(sol[:, 0], sol[:, 1])
                 plt.show()
-            if z_last >= zmax and z_last <= zmax*1.2:
+            if z_last >= zmax and z_last <= zmax*1.5:
                 break
             elif z_last < zmax:
                 # print("make bigger true", z_last<zmax)
@@ -1069,7 +1069,7 @@ def integrate_3D(Int, zmax, pz_max, m_chi_in, mphi, y, Temp, pxy_max, p2_max):
 
 def interpolate_A_in(A_end, p_list):
     A_interp = interp1d(p_list, A_end,
-                        kind='slinear', fill_value='extrapolate')
+                        kind='quadratic', fill_value='extrapolate')
     return A_interp
 
 
@@ -1100,8 +1100,8 @@ def number_density(f, A_interp, g, m_chi, Temp):
     # fchi = f_chi_noint(pz_mesh, pxy_mesh, m_chi, Temp, A_mesh)
     # print(np.shape(fchi))
     # f_i = interpolate_f(fchi, pxy_l, pz_l)
-    # pxylim = (0, Temp*200)
-    # pzlim = (0, Temp*200)  # multiplying by 2 later to get the negative pz
+    pxylim = (0, Temp*200)
+    pzlim = (0, Temp*200)  # multiplying by 2 later to get the negative pz
     # plt.plot(np.linspace(0,40*Temp,2000), f_i((1,np.linspace(0,40*Temp,2000))))
     # plt.show()
     plt.plot(np.linspace(0,40*Temp,2000), A_interp(np.linspace(0,40*Temp,2000)))
@@ -1365,7 +1365,7 @@ def dm_abundance(Tin, Tout, T0, m_chi_in, m_phi, v_w, g, y, zmax, pmax):
     plt.plot(-pz_endlist, A_endlist)
     plt.show()
 
-    n_chi = number_density(f_chi, A_endlist, -pz_endlist, g, m_chi_in, Tin)
+    n_chi = number_density(f_chi, A_interp, g, m_chi_in, Tin)
     print(n_chi)
 
     n_chi_and_chibar = n_chi*2
@@ -1397,7 +1397,7 @@ def dm_T_m_for_v(Temp_range, m_chi_range_div_Temp, v_w, g, y):
 def DM_bubble_droplet_comparison(m_chi_in, Temp_scale, v_wall, alpha_n, g, y, T_crit_frac=None, frac_d=0.5):
     Tin, Tout, T0, T_crit, v_p, Td = find_T_vp_from_bubble(v_wall, alpha_n, Temp_scale)
     print(Tin, Tout, T0, T_crit, Td, v_p)
-    zmax = 0.6 / T0
+    zmax = 0.5 / T0
     pmax = 80 * T0
     m_phi = T0
     if T_crit_frac is None:
@@ -1484,7 +1484,7 @@ Tcrit_frac = None
 
 # DM_total, DM_bub, DM_drop = DM_bubble_droplet_comparison(44*Temp_scale[-1], Temp_scale[-1], v_wall, alpha_ns[0], g, y, Tcrit_frac)
 
-# DM_total, DM_bub, DM_drop = DM_bubble_droplet_comparison(45*Temp_scale[-1], Temp_scale[-1], v_wall, alpha_ns[0], g, y, Tcrit_frac)
+DM_total, DM_bub, DM_drop = DM_bubble_droplet_comparison(45*Temp_scale[-1], Temp_scale[-1], v_wall, alpha_ns[0], g, y, Tcrit_frac)
 # DM_total, DM_bub, DM_drop = DM_bubble_droplet_comparison(46*Temp_scale[-1], Temp_scale[-1], v_wall, alpha_ns[0], g, y, Tcrit_frac)
 # DM_total, DM_bub, DM_drop = DM_bubble_droplet_comparison(47*Temp_scale[-1], Temp_scale[-1], v_wall, alpha_ns[0], g, y, Tcrit_frac)
 
