@@ -6,8 +6,43 @@ from scipy.integrate import odeint, tplquad, dblquad, quad
 from matplotlib import cm
 import time
 from pttools.bubble import Bubble, Phase
+from pttools.bubble.alpha import alpha_n_max_bag
 from pttools.models import BagModel
 from droplet import Droplet
+from scipy.optimize import minimize_scalar
+
+
+def f_amax(alpha_n, v_wall, model):
+    try:
+        bubble = Bubble(model, v_wall=v_wall, alpha_n=alpha_n)
+        v_plasma = np.amax(bubble.v)
+        v_plus = -(v_plasma-v_wall)/(1-v_wall*v_plasma)
+        droplet = Droplet(model, v_wall=-v_plus, w_outside=bubble.wn)
+        if any(droplet.xi > 0):
+            return 0
+        return -alpha_n
+    except Exception:
+        return 0
+
+
+def f_amin(alpha_n, v_wall, model):
+    try:
+        bubble = Bubble(model, v_wall=v_wall, alpha_n=alpha_n)
+        return alpha_n
+    except Exception:
+        return v_wall*100
+
+
+def alpha_max(v_wall, model):
+    a_max = alpha_n_max_bag(v_wall)
+    res = minimize_scalar(f_amax, bounds=(0, a_max), args=(v_wall, model))
+    return res.x
+
+
+def alpha_min(v_wall, model):
+    a_max = alpha_n_max_bag(v_wall)
+    res = minimize_scalar(f_amin, bounds=(0, a_max), args=(v_wall, model))
+    return res.x
 
 
 def Temperature(z, Tin, Tout, T0):
@@ -79,11 +114,11 @@ def T_for_droplet(model, v_plus, T_out_d):
     return T
 
 
-def alpha_max(v_wall):
-    """
-    ref arxiv.org/pdf/1004.4187 eq. 38
-    """
-    return 1/3*(1-v_wall)**(-13/10)
+# def alpha_max(v_wall):
+#     """
+#     ref arxiv.org/pdf/1004.4187 eq. 38
+#     """
+#     return 1/3*(1-v_wall)**(-13/10)
 
 
 # def get_expansion_vw_from_droplet_vw(v_w_droplet, alpha):
@@ -160,8 +195,8 @@ def lambda_sols(zmax, pmax, m_chi_in, Temp, z_inf, plot=True):
     """
     print("finding paths in (z,p_z) space")
 
-    N_lam = 1201
-    N_curves_in = 50
+    N_lam = 10001
+    N_curves_in = 80
 
     lam_in = np.zeros((N_curves_in, N_lam))
     p_sols_in = np.zeros((N_curves_in, N_lam))
@@ -173,15 +208,20 @@ def lambda_sols(zmax, pmax, m_chi_in, Temp, z_inf, plot=True):
 
     lam_try = np.linspace(0, zmax*10**-4, N_lam)
 
-    p0_in = np.linspace(pmax/80, pmax, N_curves_in)[::-1]
+    p0_in = np.linspace(pmax/100, pmax, N_curves_in)[::-1]
 
     for index, p0 in enumerate(-p0_in):
 
         z0 = zmax
         lam_out[index] = lam_try
+        i = 0
         while True:
+            i += 1
             sol = odeint(dYdlambda, (z_inf, p0), lam_out[index],
                          args=(m_chi_in, Temp))
+            if i > 200:
+                plt.plot(sol[:, 0], sol[:, 1], "o")
+                plt.show()
             z_last = sol[-1, 0]
 
             if z_last <= -zmax and z_last >= -zmax*1.2:
@@ -189,7 +229,7 @@ def lambda_sols(zmax, pmax, m_chi_in, Temp, z_inf, plot=True):
             elif z_last > -zmax:
                 lam_out[index] *= 5
             else:
-                lam_out[index] /= 1.2
+                lam_out[index] /= 1.1
 
         z_sols_out[index, :] = sol[:, 0]
         p_sols_out[index, :] = sol[:, 1]
@@ -207,20 +247,24 @@ def lambda_sols(zmax, pmax, m_chi_in, Temp, z_inf, plot=True):
         i_at_z = -1  # (np.abs(z_sols_out[index] + z_inf)).argmin()
         p0 = -p_sols_out[index, i_at_z]
 
+        i = 0
         while True:
+            i += 1
             sol = odeint(dYdlambda, (z0, p0), lam_try,
                          args=(m_chi_in, Temp))
             z_last = sol[-1, 0]
             # print(index)
-
-            if z_last >= zmax and z_last <= zmax*1.6:
+            if i > 200:
+                plt.plot(sol[:, 0], sol[:, 1])
+                plt.show()
+            if z_last >= zmax and z_last <= zmax*1.2:
                 break
             elif z_last < zmax:
                 # print("make bigger true", z_last<zmax)
                 lam_try *= 4.5
             else:
                 # print("make smaller", z_last<zmax)
-                lam_try /= 1.2
+                lam_try /= 1.1
             # if (index>39):
             #     print(z_last, zmax,lam_try[-1])
             #     plt.plot(sol[:,0],sol[:,1])
@@ -243,7 +287,7 @@ def lambda_sols(zmax, pmax, m_chi_in, Temp, z_inf, plot=True):
         lam = lam_in
         z_sols_in = z_sols_in
         p_sols_in = p_sols_in
-        
+
     else:
         N_curves_inout = 30
         lam_inout = np.zeros((N_curves_inout, N_lam))
@@ -292,8 +336,11 @@ def lambda_sols(zmax, pmax, m_chi_in, Temp, z_inf, plot=True):
         plt.show()
 
     print("path found")
+    # z_sols_in = z_sols_in[::5]
+    # p_sols_in = p_sols_in[::5]
+    # z_sols_out = z_sols_out[::5]
 
-    return z_sols_in, p_sols_in, z_sols_out, p_sols_out, lam
+    return z_sols_in, p_sols_in, z_sols_out, p_sols_out, lam, lam_out
 
 
 def dAdlambda(A, lam, mchi_in, Tin, Tout, T0, v_w, g, z_func, pz_func, I):
@@ -316,7 +363,7 @@ def dAdlambda(A, lam, mchi_in, Tin, Tout, T0, v_w, g, z_func, pz_func, I):
     return dAdl
 
 
-def solve_A(z_sols_in, p_sols_in, z_sols_out, p_sols_out, I, lam_in, zmax, m_chi_in, Tin, Tout, T0, v_w, g):
+def solve_A(z_sols_in, p_sols_in, z_sols_out, p_sols_out, I, lam_in, lam_out, zmax, m_chi_in, Tin, Tout, T0, v_w, g):
 
     A_sols_in = np.zeros((len(z_sols_in), len(lam_in[0])))
     for i in range(len(z_sols_in)):
@@ -332,7 +379,7 @@ def solve_A(z_sols_in, p_sols_in, z_sols_out, p_sols_out, I, lam_in, zmax, m_chi
 
     A_sols_out = np.zeros((len(z_sols_out), len(lam_in[0])))
     for i in range(len(z_sols_out)):
-        lam = lam_in[i]
+        lam = lam_out[i]
         z = z_sols_out[i]
         z_func = interp1d(lam, z, kind="quadratic", fill_value="extrapolate")
         pz_func = interp1d(lam, p_sols_out[i],
@@ -1022,24 +1069,57 @@ def integrate_3D(Int, zmax, pz_max, m_chi_in, mphi, y, Temp, pxy_max, p2_max):
 
 def interpolate_A_in(A_end, p_list):
     A_interp = interp1d(p_list, A_end,
-                        kind='quadratic', fill_value='extrapolate')
+                        kind='slinear', fill_value='extrapolate')
     return A_interp
+
+
+def interpolate_f(f, pz, pxy):
+    f_interp = RegularGridInterpolator((pz, pxy), f,
+                        method='cubic', bounds_error=False, fill_value=None)
+    return f_interp
 
 
 def f_chi(pz, pxy, m_chi, Temp, A_interp):
     return A_interp(pz) * np.exp(-np.sqrt(pz**2 + pxy**2 + m_chi**2)/Temp) * pxy
 
 
-def number_density(f, A_interp, g, m_chi, Temp):
-    pxylim = (0, Temp*200)
-    pzlim = (0, Temp*200)  # multiplying by 2 to get the negative pz
+def f_chi_noint(pz, pxy, m_chi, Temp, A_end):
+    return A_end * np.exp(-np.sqrt(pz**2 + pxy**2 + m_chi**2)/Temp) * pxy
 
+
+def fchi_onemore(pz, pxy, f_interp):
+    return f_interp((pz, pxy))
+
+
+def number_density(f, A_interp, g, m_chi, Temp):
+    # pxy_l = np.linspace(0,40*Temp, 1000)
+
+    # pz_mesh, pxy_mesh = np.meshgrid(pz_l, pxy_l)
+    # A_mesh, pxy_mesh = np.meshgrid(A_end, pxy_l)
+
+    # fchi = f_chi_noint(pz_mesh, pxy_mesh, m_chi, Temp, A_mesh)
+    # print(np.shape(fchi))
+    # f_i = interpolate_f(fchi, pxy_l, pz_l)
+    # pxylim = (0, Temp*200)
+    # pzlim = (0, Temp*200)  # multiplying by 2 later to get the negative pz
+    # plt.plot(np.linspace(0,40*Temp,2000), f_i((1,np.linspace(0,40*Temp,2000))))
+    # plt.show()
+    plt.plot(np.linspace(0,40*Temp,2000), A_interp(np.linspace(0,40*Temp,2000)))
+    plt.show()
+    plt.plot(np.linspace(0,40*Temp,2000),f_chi(np.linspace(0,40*Temp,2000), 1, m_chi, Temp, A_interp))
+    plt.show()
     n = 2 * g / (2*np.pi)**2 * dblquad(
         f,
         pzlim[0], pzlim[1],
         pxylim[0], pxylim[1],
         args=(m_chi, Temp, A_interp)
         )[0]
+    # n = 2 * g / (2*np.pi)**2 * dblquad(
+    #     fchi_onemore,
+    #     pxylim[0], pxylim[1],
+    #     pzlim[0], pzlim[1],
+    #     args=(f_i)
+    #     )[0]
     return n
 
 
@@ -1063,7 +1143,7 @@ def velocity_dependence(Temp, m_chi_in, m_phi, v_w_list, g, y, zmax, pmax):
     p2_max = 80*Temp
     z_inf = zmax
 
-    z_sols_in, p_sols_in, z_sols_out, p_sols_out, lam = lambda_sols(zmax, pmax, m_chi_in, Temp, z_inf)
+    z_sols_in, p_sols_in, z_sols_out, p_sols_out, lam, lam_out = lambda_sols(zmax, pmax, m_chi_in, Temp, z_inf)
     print(z_sols_out)
 
     # t1 = time.time()
@@ -1108,7 +1188,7 @@ def velocity_dependence(Temp, m_chi_in, m_phi, v_w_list, g, y, zmax, pmax):
     r_a_list = np.zeros(len(v_w_list))
 
     for index, v_w in enumerate(v_w_list):
-        A_sols_in, A_sols_out = solve_A(z_sols_in, p_sols_in, z_sols_out, p_sols_out, I_f, lam, zmax, m_chi_in, Temp, v_w, g)
+        A_sols_in, A_sols_out = solve_A(z_sols_in, p_sols_in, z_sols_out, p_sols_out, I_f, lam, lam_out, zmax, m_chi_in, Temp, v_w, g)
 
         # plot_A(A_sols_in, A_sols_out, z_sols_in, z_sols_out, p_sols_in, p_sols_out, True)
 
@@ -1178,10 +1258,10 @@ def plot_A(A_sols_in, A_sols_out, z_sols_in, z_sols_out, p_sols_in, p_sols_out, 
 
     for i in range(len(z_sols_in)):
         # plt.scatter(z_sols_in[i], p_sols_in[i],s=20*10, c=cm.viridis(np.abs(A_sols_in[i]/Amax)))
-        plt.scatter(z_sols_in[i], p_sols_in[i], s=20*14, c=cm.viridis(np.abs((A_sols_in[i]-1)/(Amax-1))))
+        plt.scatter(z_sols_in[i], p_sols_in[i], s=20*14, c=cm.viridis(np.abs((np.log10(A_sols_in[i])-1)/(np.log10(Amax)-1))))
 
     for i in range(len(z_sols_out)):
-        plt.scatter(z_sols_out[len(z_sols_out)-1-i], p_sols_out[len(z_sols_out)-1-i], s=20*14, c=cm.viridis(np.abs((A_sols_out[len(z_sols_out)-1-i]-1)/(Amax-1))))
+        plt.scatter(z_sols_out[len(z_sols_out)-1-i], p_sols_out[len(z_sols_out)-1-i], s=20*14, c=cm.viridis(np.abs((np.log10(A_sols_out[len(z_sols_out)-1-i])-1)/(np.log10(Amax)-1))))
 
     cb = plt.colorbar()
     ticks = cb.get_ticks()
@@ -1191,7 +1271,7 @@ def plot_A(A_sols_in, A_sols_out, z_sols_in, z_sols_out, p_sols_in, p_sols_out, 
     plt.xlabel("$z$", fontsize=14)
     yl = plt.ylabel("$p_z$", fontsize=14, labelpad=-20)
     yl.set_rotation(0)
-    plt.clim(1, Amax)
+    plt.clim(1, np.log10(Amax))
     # plt.xlim(-zmax, zmax)
     # plt.ylim(-pmax, pmax)
 
@@ -1221,7 +1301,7 @@ def dm_abundance(Tin, Tout, T0, m_chi_in, m_phi, v_w, g, y, zmax, pmax):
     p2_max = 50*T0
     z_inf = zmax
 
-    z_sols_in, p_sols_in, z_sols_out, p_sols_out, lam = lambda_sols(zmax, pmax, m_chi_in, T0, z_inf, plot=False)
+    z_sols_in, p_sols_in, z_sols_out, p_sols_out, lam, lam_out = lambda_sols(zmax, pmax, m_chi_in, T0, z_inf, plot=False)
     # print(z_sols_out)
 
     # t1 = time.time()
@@ -1263,7 +1343,7 @@ def dm_abundance(Tin, Tout, T0, m_chi_in, m_phi, v_w, g, y, zmax, pmax):
     # plt.imshow(I_f((z_mesh, pz_mesh)))
     # plt.show()
 
-    A_sols_in, A_sols_out = solve_A(z_sols_in, p_sols_in, z_sols_out, p_sols_out, I_f, lam, zmax, m_chi_in, Tin, Tout, T0, v_w, g)
+    A_sols_in, A_sols_out = solve_A(z_sols_in, p_sols_in, z_sols_out, p_sols_out, I_f, lam, lam_out, zmax, m_chi_in, Tin, Tout, T0, v_w, g)
 
     # plot_A(A_sols_in, A_sols_out, z_sols_in, z_sols_out, p_sols_in, p_sols_out, False)
 
@@ -1282,7 +1362,10 @@ def dm_abundance(Tin, Tout, T0, m_chi_in, m_phi, v_w, g, y, zmax, pmax):
 
     A_interp = interpolate_A_in(A_endlist, -pz_endlist)
 
-    n_chi = number_density(f_chi, A_interp, g, m_chi_in, Tin)
+    plt.plot(-pz_endlist, A_endlist)
+    plt.show()
+
+    n_chi = number_density(f_chi, A_endlist, -pz_endlist, g, m_chi_in, Tin)
     print(n_chi)
 
     n_chi_and_chibar = n_chi*2
@@ -1311,14 +1394,20 @@ def dm_T_m_for_v(Temp_range, m_chi_range_div_Temp, v_w, g, y):
     return dm
 
 
-def DM_bubble_droplet_comparison(m_chi_in, Temp_scale, v_wall, alpha_n, g, y, frac_d=0.5):
+def DM_bubble_droplet_comparison(m_chi_in, Temp_scale, v_wall, alpha_n, g, y, T_crit_frac=None, frac_d=0.5):
     Tin, Tout, T0, T_crit, v_p, Td = find_T_vp_from_bubble(v_wall, alpha_n, Temp_scale)
     print(Tin, Tout, T0, T_crit, Td, v_p)
-    zmax = 0.5 / Tin
-    pmax = 80 * Tin
+    zmax = 0.6 / T0
+    pmax = 80 * T0
     m_phi = T0
+    if T_crit_frac is None:
+        Tout_d = Td
+    else:
+        Tout_d = T_crit*T_crit_frac
+    print("Tout droplet", Tout_d)
     DM_bub = dm_abundance(Tin, Tout, T0, m_chi_in, m_phi, v_p, g, y, zmax, pmax)
-    DM_drop = dm_abundance(T0, Td, T0, m_chi_in, m_phi, v_p, g, y, zmax, pmax)
+    DM_drop = dm_abundance(T0, Tout_d, T0, m_chi_in, m_phi, v_p, g, y, zmax, pmax)
+    # DM_bub = dm_abundance(Tin, Tout, T0, m_chi_in, m_phi, v_p, g, y, zmax, pmax)
     print("Tin", Tin, "Tout", Tout, "Tnuc", T0, "Tcrit", T_crit, "Td (pttools)", Td)
     print("v plasma", v_p)
     print("dm from bubbles", DM_bub)
@@ -1329,7 +1418,7 @@ def DM_bubble_droplet_comparison(m_chi_in, Temp_scale, v_wall, alpha_n, g, y, fr
     return DM_total, DM_bub, DM_drop
 
 
-def dm_T_m_for_v_bd(Temp_range, m_chi_range_div_Temp, alpha_n, v_w, g, y):
+def dm_T_m_for_v_bd(Temp_range, m_chi_range_div_Temp, alpha_n, v_w, g, y, Tcrit_frac=None):
     DM_total = np.empty((len(Temp_range), len(m_chi_range_div_Temp)))
     DM_bub = np.empty_like(DM_total)
     DM_drop = np.empty_like(DM_total)
@@ -1337,13 +1426,13 @@ def dm_T_m_for_v_bd(Temp_range, m_chi_range_div_Temp, alpha_n, v_w, g, y):
         for j, m_chi_in_div_Temp in enumerate(m_chi_range_div_Temp):
             m_chi_in = m_chi_in_div_Temp * Temp
             print("\nT", Temp, "mchi", m_chi_in)
-            DM_total[i, j], DM_bub[i, j], DM_drop[i, j] = DM_bubble_droplet_comparison(m_chi_in, Temp, v_wall, alpha_n, g, y)
+            DM_total[i, j], DM_bub[i, j], DM_drop[i, j] = DM_bubble_droplet_comparison(m_chi_in, Temp, v_wall, alpha_n, g, y, Tcrit_frac)
             print("T", Temp, "mass", m_chi_in, "dm abundance", DM_total[i, j])
     print(DM_total)
     np.savetxt("dm_v{}.txt".format(v_w), DM_total)
-    plt.imshow(DM_total)
-    plt.colorbar()
-    plt.show()
+    # plt.imshow(DM_total)
+    # plt.colorbar()
+    # plt.show()
     return DM_total, DM_bub, DM_drop
 
 
@@ -1354,7 +1443,7 @@ def DM_bubble_droplet_comparison_diffTd(m_chi_in, Temp_scale, v_wall, alpha_n, g
     pmax = 80 * Tin
     m_phi = T0
     DM_bub = dm_abundance(Tin, Tout, T0, m_chi_in, m_phi, v_p, g, y, zmax, pmax)
-    Tout_drop_list = np.linspace(Tout, T_crit, 10)
+    Tout_drop_list = np.linspace(Tout, Td, 10)
     DM_drop_l = np.empty_like(Tout_drop_list)
     for i, Tout_drop in enumerate(Tout_drop_list):
         DM_drop_l[i] = dm_abundance(Tin, Tout_drop, T0, m_chi_in, m_phi, v_p, g, y, zmax, pmax)
@@ -1366,27 +1455,84 @@ def DM_bubble_droplet_comparison_diffTd(m_chi_in, Temp_scale, v_wall, alpha_n, g
     return DM_bub, DM_drop_l, Tout_drop_list
 
 
+model = BagModel(a_s=11.65, a_b=11.582548)
 Temp_scale = np.logspace(1, 6, num=6)#[::-1]
-v_wall = 0.3
+
+v_wall = 0.1
+
+# alpha_n = 0.3
+alpha_n_min = alpha_min(v_wall, model)
+alpha_n_max = alpha_max(v_wall, model)
+
+alpha_ns = [alpha_n_max]
+print(alpha_n_min, alpha_n_max, "\n")
+
 g = 2
 y = 2
-m_chi_range_div_Temp = (np.arange(34, 51))#[::-1]
+# m_chi_range_div_Temp = (np.arange(33, 49))#[::-1]
 # dm = dm_T_m_for_v(Temp_scale, m_chi_range_div_Temp, v_w, g, y)
 # exit()
 
 
 # Temp_scale = np.logspace(2, 6, num=6)
-alpha_n = 0.335
+
 # v_wall = 0.24
 # g = 2
 # y = 2
 # m_chi_range_div_Temp = np.arange(1, 10)/10000000
-DM_total, DM_bub, DM_drop = dm_T_m_for_v_bd(Temp_scale, m_chi_range_div_Temp, alpha_n, v_wall, g, y)
-DMdrop_frac = DM_drop / DM_bub
-info = (Temp_scale, m_chi_range_div_Temp, alpha_n, v_wall, g, y)
-data = (info, DM_total, DMdrop_frac)
-with open('./DM_alpha{}_v{}.pickle'.format(alpha_n, v_wall), 'wb') as f:
-    pickle.dump(data, f)
+Tcrit_frac = None
+
+# DM_total, DM_bub, DM_drop = DM_bubble_droplet_comparison(44*Temp_scale[-1], Temp_scale[-1], v_wall, alpha_ns[0], g, y, Tcrit_frac)
+
+# DM_total, DM_bub, DM_drop = DM_bubble_droplet_comparison(45*Temp_scale[-1], Temp_scale[-1], v_wall, alpha_ns[0], g, y, Tcrit_frac)
+# DM_total, DM_bub, DM_drop = DM_bubble_droplet_comparison(46*Temp_scale[-1], Temp_scale[-1], v_wall, alpha_ns[0], g, y, Tcrit_frac)
+# DM_total, DM_bub, DM_drop = DM_bubble_droplet_comparison(47*Temp_scale[-1], Temp_scale[-1], v_wall, alpha_ns[0], g, y, Tcrit_frac)
+
+
+for alpha_n in alpha_ns:
+    mchi_range_begin = 25
+    mchi_range_end = 65
+
+    while True:
+        print("\nmchi range begin", mchi_range_begin)
+        DM_total, DM_bub, DM_drop = DM_bubble_droplet_comparison(mchi_range_begin*Temp_scale[0], Temp_scale[0], v_wall, alpha_n, g, y, Tcrit_frac)
+        if DM_total >= 0.12 and DM_total <= 0.3:
+            break
+        elif DM_total > 100:
+            mchi_range_begin = mchi_range_begin + 5 * int(np.log10(DM_total*10)/3)
+        elif DM_total > 0.5:
+            mchi_range_begin += 4
+        elif DM_total < 10**-5:
+            mchi_range_begin = mchi_range_begin + 5 * np.around(np.log10(DM_total)/2)
+        else:
+            mchi_range_begin -= 1
+
+    while True:
+        print("\nmchi range end", mchi_range_end)
+        DM_total, DM_bub, DM_drop = DM_bubble_droplet_comparison(mchi_range_end*Temp_scale[-1], Temp_scale[-1], v_wall, alpha_n, g, y, Tcrit_frac)
+        if DM_total <= 0.12 and DM_total >= 0.05:
+            break
+        elif DM_total < 10**-5:
+            mchi_range_end = mchi_range_end + 5 * np.around(np.log10(DM_total)/2)
+        elif DM_total < 0.05:
+            mchi_range_end -= 4
+        elif DM_total > 100:
+            mchi_range_end = mchi_range_end + 5 * int(np.log10(DM_total*10)/3)
+        else:
+            mchi_range_end += 1
+
+    m_chi_range_div_Temp = (np.arange(mchi_range_begin, mchi_range_end+1))
+
+    DM_total, DM_bub, DM_drop = dm_T_m_for_v_bd(Temp_scale, m_chi_range_div_Temp, alpha_n, v_wall, g, y, Tcrit_frac)
+    DMdrop_frac = DM_drop / DM_bub
+    info = (Temp_scale, m_chi_range_div_Temp, alpha_n, v_wall, g, y, Tcrit_frac)
+    data = (info, DM_total, DMdrop_frac)
+    if Tcrit_frac is None:
+        t = "Tout_d=Td"
+    else:
+        t = "Tout_d={}Tcrit".format(Tcrit_frac)
+    with open('./DM_alpha{}_v{}_{}.pickle'.format(alpha_n, v_wall, t), 'wb') as f:
+        pickle.dump(data, f)
 
 exit()
 
@@ -1555,7 +1701,7 @@ z_inf = zmax
 # print(G_test)
 # exit()
 
-# z_sols_in, p_sols_in, z_sols_out, p_sols_out, lam = lambda_sols(zmax, pmax, m_chi_in, Temp, z_inf)
+# z_sols_in, p_sols_in, z_sols_out, p_sols_out, lam, lam_out = lambda_sols(zmax, pmax, m_chi_in, Temp, z_inf)
 # print(z_sols_out)
 
 # print("khi phi -> khi phi")
@@ -1610,7 +1756,7 @@ z = np.linspace(-zmax, zmax, 101)
 pz = np.linspace(-pmax, pmax, 101)
 pz_mesh, z_mesh = np.meshgrid(pz, z)
 
-A_sols_in, A_sols_out = solve_A(z_sols_in, p_sols_in, z_sols_out, p_sols_out, I_f, lam, zmax, m_chi_in, Temp, v_w, g)
+A_sols_in, A_sols_out = solve_A(z_sols_in, p_sols_in, z_sols_out, p_sols_out, I_f, lam, lam_out, zmax, m_chi_in, Temp, v_w, g)
 
 A_interp = interpolate2D_A(z_sols_in, p_sols_in, z_sols_out, p_sols_out, A_sols_in, A_sols_out)
 plt.imshow(A_interp((z_mesh, pz_mesh)))
@@ -1657,3 +1803,4 @@ plt.show()
 # cbar = plt.colorbar(im)
 # # plt.scatter(lon.flat, lat.flat, color='k')
 # plt.show()
+dm_a
