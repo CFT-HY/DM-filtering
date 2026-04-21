@@ -195,7 +195,7 @@ def lambda_sols(zmax, pmax, m_chi_in, Temp, z_inf, plot=True):
     """
     print("finding paths in (z,p_z) space")
 
-    N_lam = 10001
+    N_lam = 50001
     N_curves_in = 80
 
     lam_in = np.zeros((N_curves_in, N_lam))
@@ -1075,7 +1075,7 @@ def interpolate_A_in(A_end, p_list):
 
 def interpolate_f(f, pz, pxy):
     f_interp = RegularGridInterpolator((pz, pxy), f,
-                        method='cubic', bounds_error=False, fill_value=None)
+                        method='linear', bounds_error=False, fill_value=None)
     return f_interp
 
 
@@ -1083,43 +1083,21 @@ def f_chi(pz, pxy, m_chi, Temp, A_interp):
     return A_interp(pz) * np.exp(-np.sqrt(pz**2 + pxy**2 + m_chi**2)/Temp) * pxy
 
 
-def f_chi_noint(pz, pxy, m_chi, Temp, A_end):
-    return A_end * np.exp(-np.sqrt(pz**2 + pxy**2 + m_chi**2)/Temp) * pxy
+def f_chi_pz(pz, mchi, Temp, A_end):
+    return A_end * Temp * (Temp + np.sqrt(mchi**2 + pz**2)) * np.exp(-np.sqrt(mchi**2 + pz**2)/Temp)
 
 
-def fchi_onemore(pz, pxy, f_interp):
-    return f_interp((pz, pxy))
+def number_density(f, A_end, pz_list, g, m_chi, Temp):
+    fchi_pz = f(pz_list, m_chi, Temp, A_end)
+    interp_f = interpolate_A_in(fchi_pz, pz_list)
 
-
-def number_density(f, A_interp, g, m_chi, Temp):
-    # pxy_l = np.linspace(0,40*Temp, 1000)
-
-    # pz_mesh, pxy_mesh = np.meshgrid(pz_l, pxy_l)
-    # A_mesh, pxy_mesh = np.meshgrid(A_end, pxy_l)
-
-    # fchi = f_chi_noint(pz_mesh, pxy_mesh, m_chi, Temp, A_mesh)
-    # print(np.shape(fchi))
-    # f_i = interpolate_f(fchi, pxy_l, pz_l)
-    pxylim = (0, Temp*200)
     pzlim = (0, Temp*200)  # multiplying by 2 later to get the negative pz
-    # plt.plot(np.linspace(0,40*Temp,2000), f_i((1,np.linspace(0,40*Temp,2000))))
+    # plt.plot(np.linspace(0,40*Temp,2000), interp_f(np.linspace(0,40*Temp,2000)))
     # plt.show()
-    plt.plot(np.linspace(0,40*Temp,2000), A_interp(np.linspace(0,40*Temp,2000)))
-    plt.show()
-    plt.plot(np.linspace(0,40*Temp,2000),f_chi(np.linspace(0,40*Temp,2000), 1, m_chi, Temp, A_interp))
-    plt.show()
-    n = 2 * g / (2*np.pi)**2 * dblquad(
-        f,
+    n = 2 * g / (2*np.pi)**2 * quad(
+        interp_f,
         pzlim[0], pzlim[1],
-        pxylim[0], pxylim[1],
-        args=(m_chi, Temp, A_interp)
         )[0]
-    # n = 2 * g / (2*np.pi)**2 * dblquad(
-    #     fchi_onemore,
-    #     pxylim[0], pxylim[1],
-    #     pzlim[0], pzlim[1],
-    #     args=(f_i)
-    #     )[0]
     return n
 
 
@@ -1360,12 +1338,13 @@ def dm_abundance(Tin, Tout, T0, m_chi_in, m_phi, v_w, g, y, zmax, pmax):
     # plt.plot(pz_inall, A_inall)
     # plt.show()
 
-    A_interp = interpolate_A_in(A_endlist, -pz_endlist)
+    # A_interp = in
+    # plt.plot(-pz_endlist,terpolate_A_in(A_endlist, -pz_endlist)
 
-    plt.plot(-pz_endlist, A_endlist)
-    plt.show()
+    # plt.plot(-pz_endlist, A_endlist)
+    # plt.show()
 
-    n_chi = number_density(f_chi, A_interp, g, m_chi_in, Tin)
+    n_chi = number_density(f_chi_pz, A_endlist, -pz_endlist, g, m_chi_in, Tin)
     print(n_chi)
 
     n_chi_and_chibar = n_chi*2
@@ -1484,7 +1463,7 @@ Tcrit_frac = None
 
 # DM_total, DM_bub, DM_drop = DM_bubble_droplet_comparison(44*Temp_scale[-1], Temp_scale[-1], v_wall, alpha_ns[0], g, y, Tcrit_frac)
 
-DM_total, DM_bub, DM_drop = DM_bubble_droplet_comparison(45*Temp_scale[-1], Temp_scale[-1], v_wall, alpha_ns[0], g, y, Tcrit_frac)
+# DM_total, DM_bub, DM_drop = DM_bubble_droplet_comparison(45*Temp_scale[-1], Temp_scale[-1], v_wall, alpha_ns[0], g, y, Tcrit_frac)
 # DM_total, DM_bub, DM_drop = DM_bubble_droplet_comparison(46*Temp_scale[-1], Temp_scale[-1], v_wall, alpha_ns[0], g, y, Tcrit_frac)
 # DM_total, DM_bub, DM_drop = DM_bubble_droplet_comparison(47*Temp_scale[-1], Temp_scale[-1], v_wall, alpha_ns[0], g, y, Tcrit_frac)
 
