@@ -1,6 +1,7 @@
 import numpy as np
 import matplotlib.pyplot as plt
 import pickle
+import numba
 from scipy.interpolate import interp1d, RegularGridInterpolator, interp2d, LinearNDInterpolator, CloughTocher2DInterpolator
 from scipy.integrate import odeint, tplquad, dblquad, quad
 from matplotlib import cm
@@ -112,13 +113,6 @@ def T_for_droplet(model, v_plus, T_out_d):
     droplet = Droplet(model, v_wall=v_plus, w_outside=T_out_d)
     T = droplet.T
     return T
-
-
-# def alpha_max(v_wall):
-#     """
-#     ref arxiv.org/pdf/1004.4187 eq. 38
-#     """
-#     return 1/3*(1-v_wall)**(-13/10)
 
 
 # def get_expansion_vw_from_droplet_vw(v_w_droplet, alpha):
@@ -343,6 +337,7 @@ def lambda_sols(zmax, pmax, m_chi_in, Temp, z_inf, plot=True):
     return z_sols_in, p_sols_in, z_sols_out, p_sols_out, lam, lam_out
 
 
+# @numba.njit
 def dAdlambda(A, lam, mchi_in, Tin, Tout, T0, v_w, g, z_func, pz_func, I):
     """
     Sets up the the differential equation so it can be solved by odeint
@@ -404,10 +399,12 @@ def interpolate2D_A(z_sols_in, p_sols_in, z_sols_out, p_sols_out, A_sols_in, A_s
     return interp
 
 
+@numba.njit
 def arccoth(x):
     return np.arctanh(1/x)
 
 
+@numba.njit
 def arccot(x):
     return np.arctan(1/x)
 
@@ -457,6 +454,7 @@ def recursion(Sigma, A, zmax, pmax, Temp, m_chi_in):
     return g
 
 
+@numba.njit
 def G_khikhibar_phiphi(s, mchi, mphi, y):
     """
     G = sigma*F for the process khi khibar -> phi phi.
@@ -491,6 +489,7 @@ def G_khikhibar_phiphi(s, mchi, mphi, y):
     return G
 
 
+@numba.njit
 def I_khikhibar_phiphi(pxy, p2, pz, mchi, mphi, y, Temp):
     """
     Calcuates the integrand for the process khi khibar -> phi phi.
@@ -536,6 +535,7 @@ def I_khikhibar_phiphi(pxy, p2, pz, mchi, mphi, y, Temp):
     return Integrand / (4 * (2*np.pi)**3)
 
 
+@numba.njit
 def G_khikhi_khikhi(s, mchi, mphi, y):
     """
     G = sigma*F for the process khi khibar -> phi phi.
@@ -549,6 +549,7 @@ def G_khikhi_khikhi(s, mchi, mphi, y):
     return G
 
 
+@numba.njit
 def G_khikhi_khikhi_formatted(s, mchi, mphi, y):
     """
     G = sigma*F for the process khi khibar -> phi phi.
@@ -580,6 +581,7 @@ def G_khikhi_khikhi_formatted(s, mchi, mphi, y):
     return G
 
 
+@numba.njit
 def I_khikhi_khikhi(pxy, p2, pz, mchi, mphi, y, Temp):
     """
     Calcuates the integrand for the process khi khi -> khi khi.
@@ -623,6 +625,7 @@ def I_khikhi_khikhi(pxy, p2, pz, mchi, mphi, y, Temp):
     return Integrand / (4 * (2*np.pi)**3)
 
 
+@numba.njit
 def G_khikhibar_khikhibar(s, mchi, mphi, y):
     """
     G = sigma*F for the process khi khibar -> phi phi.
@@ -636,6 +639,7 @@ def G_khikhibar_khikhibar(s, mchi, mphi, y):
     return G
 
 
+@numba.njit
 def G_khikhibar_khikhibar_formatted(s, mchi, mphi, y):
     """
     G = sigma*F for the process khi khibar -> phi phi.
@@ -658,6 +662,7 @@ def G_khikhibar_khikhibar_formatted(s, mchi, mphi, y):
     return G
 
 
+@numba.njit
 def G_khikhibar_khikhibar_reg(s, mchi, mphi, y, eps):
     G = ((y**4*((-4*mchi**2 + s)**3/(eps**2 + (mphi**2 - s)**2) + 
           (-2*(mchi**2 - s)*(4*mchi**2 - s)*(4*mchi**2 + s) + 4*eps*mchi**2*(4*mchi**2 - 3*s)*arccot(eps/mchi**2) + 
@@ -671,6 +676,7 @@ def G_khikhibar_khikhibar_reg(s, mchi, mphi, y, eps):
     return G
 
 
+@numba.njit
 def G_khikhibar_khikhibar_reg_formatted(s, mchi, mphi, y, eps):
     G = y**4 * (
         (-4 * mchi**2 + s) ** 3 / (eps**2 + (mphi**2 - s) ** 2)
@@ -706,6 +712,7 @@ def G_khikhibar_khikhibar_reg_formatted(s, mchi, mphi, y, eps):
     return G
 
 
+@numba.njit
 def I_khikhibar_khikhibar(pxy, p2, pz, mchi, mphi, y, Temp):
     """
     Calcuates the integrand for the process khi khibar -> khi khibar.
@@ -772,6 +779,7 @@ def I_khikhibar_khikhibar(pxy, p2, pz, mchi, mphi, y, Temp):
     return Integrand / (4 * (2*np.pi)**3)
 
 
+@numba.njit
 def G_khiphi_khiphi(s, mchi, mphi, y):
     G = ((y**4*(((-4*mchi**2 + mphi**2)**2*(mchi**2 - s)**2)/(mchi**2 + 2*mphi**2 - s) - 
           ((-4*mchi**2 + mphi**2)**2*(mchi**2 - s)**2*s)/((-mchi**2 + mphi**2)**2 - mchi**2*s) + 
@@ -784,6 +792,7 @@ def G_khiphi_khiphi(s, mchi, mphi, y):
     return G
 
 
+@numba.njit
 def G_khiphi_khiphi_formatted(s, mchi, mphi, y):
     G = y**4 * (
         (-4 * mchi**2 + mphi**2) ** 2 * (mchi**2 - s) ** 2
@@ -821,6 +830,7 @@ def G_khiphi_khiphi_formatted(s, mchi, mphi, y):
     return G
 
 
+@numba.njit
 def G_khiphi_khiphi_reg(s, mchi, mphi, y, eps):
     G = ((y**4*(((mchi**2 - s)*(mphi**4 + (mchi**2 - s)**2 - 2*mphi**2*(mchi**2 + s))**2)/s**2 + 
            (2*(mphi**4 + (mchi**2 - s)**2 - 2*mphi**2*(mchi**2 + s))*
@@ -842,6 +852,7 @@ def G_khiphi_khiphi_reg(s, mchi, mphi, y, eps):
     return G
 
 
+@numba.njit
 def G_khiphi_khiphi_reg_formatted(s, mchi, mphi, y, eps):
     G = y**4 * (
         (
@@ -931,6 +942,7 @@ def G_khiphi_khiphi_reg_formatted(s, mchi, mphi, y, eps):
     return G
 
 
+@numba.njit
 def I_khiphi_khiphi(pxy, p2, pz, mchi, mphi, y, Temp):
     sp = (
         mchi**2
@@ -1019,7 +1031,6 @@ def integrate_2D(Int, zmax, pz_max, m_chi_in, mphi, y, Tin, Tout, T0, pxy_max, p
                                 args=(pz_j, m_chi, mphi, y, Temp))[0]
             if j < len(pz)/2:
                 res[i, -j-1] = res[i, j]
-            # print(j, time.time()-t1)
 
     return res, z, pz
 
@@ -1037,7 +1048,6 @@ def integrate_2D_point(Int, z_point, pz_point, m_chi_in, mphi, y, Temp, pxy_max,
         pxylim[0], pxylim[1],
         args=(pz_point, m_chi, mphi, y, Temp),
     )[0]
-    # print(j, time.time()-t1)
 
     return res
 
@@ -1311,17 +1321,19 @@ def dm_abundance(Tin, Tout, T0, m_chi_in, m_phi, v_w, g, y, zmax, pmax):
     # I_f = interpolate_I(z, pz, res_tot)
     I_f = interpolate_I(z, pz, res_khikhibar_phiphi)
 
-    z = np.linspace(-zmax, zmax, 101)
-    pz = np.linspace(-pmax, pmax, 101)
+    # z = np.linspace(-zmax, zmax, 101)
+    # pz = np.linspace(-pmax, pmax, 101)s00
 
-    pz_mesh, z_mesh = np.meshgrid(pz, z)
+    # pz_mesh, z_mesh = np.meshgrid(pz, z)
 
     # print(I_f((-zmax, -pmax)))
 
     # plt.imshow(I_f((z_mesh, pz_mesh)))
     # plt.show()
 
+    t1 = time.time()
     A_sols_in, A_sols_out = solve_A(z_sols_in, p_sols_in, z_sols_out, p_sols_out, I_f, lam, lam_out, zmax, m_chi_in, Tin, Tout, T0, v_w, g)
+    print(time.time()-t1)
 
     # plot_A(A_sols_in, A_sols_out, z_sols_in, z_sols_out, p_sols_in, p_sols_out, False)
 
@@ -1434,41 +1446,8 @@ def DM_bubble_droplet_comparison_diffTd(m_chi_in, Temp_scale, v_wall, alpha_n, g
     return DM_bub, DM_drop_l, Tout_drop_list
 
 
-model = BagModel(a_s=11.65, a_b=11.582548)
-Temp_scale = np.logspace(1, 6, num=6)#[::-1]
+def find_mchi_range(Temp_scale, v_wall, alpha_n, g, y, Tcrit_frac):
 
-v_wall = 0.1
-
-# alpha_n = 0.3
-alpha_n_min = alpha_min(v_wall, model)
-alpha_n_max = alpha_max(v_wall, model)
-
-alpha_ns = [alpha_n_max]
-print(alpha_n_min, alpha_n_max, "\n")
-
-g = 2
-y = 2
-# m_chi_range_div_Temp = (np.arange(33, 49))#[::-1]
-# dm = dm_T_m_for_v(Temp_scale, m_chi_range_div_Temp, v_w, g, y)
-# exit()
-
-
-# Temp_scale = np.logspace(2, 6, num=6)
-
-# v_wall = 0.24
-# g = 2
-# y = 2
-# m_chi_range_div_Temp = np.arange(1, 10)/10000000
-Tcrit_frac = None
-
-# DM_total, DM_bub, DM_drop = DM_bubble_droplet_comparison(44*Temp_scale[-1], Temp_scale[-1], v_wall, alpha_ns[0], g, y, Tcrit_frac)
-
-# DM_total, DM_bub, DM_drop = DM_bubble_droplet_comparison(45*Temp_scale[-1], Temp_scale[-1], v_wall, alpha_ns[0], g, y, Tcrit_frac)
-# DM_total, DM_bub, DM_drop = DM_bubble_droplet_comparison(46*Temp_scale[-1], Temp_scale[-1], v_wall, alpha_ns[0], g, y, Tcrit_frac)
-# DM_total, DM_bub, DM_drop = DM_bubble_droplet_comparison(47*Temp_scale[-1], Temp_scale[-1], v_wall, alpha_ns[0], g, y, Tcrit_frac)
-
-
-for alpha_n in alpha_ns:
     mchi_range_begin = 25
     mchi_range_end = 65
 
@@ -1499,6 +1478,33 @@ for alpha_n in alpha_ns:
             mchi_range_end = mchi_range_end + 5 * int(np.log10(DM_total*10)/3)
         else:
             mchi_range_end += 1
+
+    return mchi_range_begin, mchi_range_end
+
+
+model = BagModel(a_s=11.65, a_b=11.582548)
+Temp_scale = np.logspace(1, 6, num=6)#[::-1]
+
+v_wall = 0.01
+
+print("v_wall", v_wall)
+
+alpha_n_min = 0.02  # alpha_min(v_wall, model)
+alpha_n_max = alpha_max(v_wall, model)
+
+alpha_ns = [alpha_n_max]
+print(alpha_n_min, alpha_n_max, "\n")
+
+g = 2
+y = 2
+
+Tcrit_frac = None
+
+# DM_total, DM_bub, DM_drop = DM_bubble_droplet_comparison(44*Temp_scale[-1], Temp_scale[-1], v_wall, alpha_ns[0], g, y, Tcrit_frac)
+# DM_total, DM_bub, DM_drop = DM_bubble_droplet_comparison(45*Temp_scale[-1], Temp_scale[-1], v_wall, alpha_ns[0], g, y, Tcrit_frac)
+
+for alpha_n in alpha_ns:
+    mchi_range_begin, mchi_range_end = find_mchi_range(Temp_scale, v_wall, alpha_n, g, y, Tcrit_frac)  
 
     m_chi_range_div_Temp = (np.arange(mchi_range_begin, mchi_range_end+1))
 
