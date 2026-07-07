@@ -89,8 +89,6 @@ def find_T_vp_from_bubble(model, v_wall, alpha_n, T_scale):
     v_plasma = np.amax(bubble.v)
     v_plus = -(v_plasma-v_wall)/(1-v_wall*v_plasma)
 
-    # print(v_plus)
-
     # Vb = model.V_b
     # ab = model.a_b
     # Tn = model.temp(bubble.wn, Phase.SYMMETRIC)
@@ -1008,121 +1006,6 @@ def interpolate_dm(Temp, m_chi, dm):
     return Interp
 
 
-def velocity_dependence(Temp, m_chi_in, m_phi, v_w_list, g, y, zmax, pmax):
-    pxy_max = 80*Temp
-    p2_max = 80*Temp
-    z_inf = zmax
-
-    z_sols_in, p_sols_in, z_sols_out, p_sols_out, lam, lam_out = lambda_sols(zmax, pmax, m_chi_in, Temp, z_inf)
-    print(z_sols_out)
-
-    # t1 = time.time()
-    # res_khikhibar_khikhibar, z, pz = integrate_2D(I_khikhibar_khikhibar, zmax, pmax, m_chi_in, m_phi, y, Temp, pxy_max, p2_max)
-    # print(time.time()-t1)
-    # plt.imshow(res_khikhibar_khikhibar)
-    # plt.show()
-
-    # t1 = time.time()
-    # res_khiphi_khiphi, z, pz = integrate_2D(I_khiphi_khiphi, zmax, pmax, m_chi_in, m_phi, y, Temp, pxy_max, p2_max)
-    # print(time.time()-t1)
-    # plt.imshow(res_khiphi_khiphi)
-    # plt.show()
-
-    # t1 = time.time()
-    # res_khikhi_khikhi, z, pz = integrate_2D(I_khikhi_khikhi, zmax, pmax, m_chi_in, m_phi, y, Temp, pxy_max, p2_max)
-    # print(time.time()-t1)
-    # plt.imshow(res_khikhi_khikhi)
-    # plt.show()
-
-    t1 = time.time()
-    res_khikhibar_phiphi, z, pz = integrate_2D(I_khikhibar_phiphi, zmax, pmax, m_chi_in, m_phi, y, Temp, pxy_max, p2_max)
-    print(time.time()-t1)
-    plt.imshow(res_khikhibar_phiphi)
-    plt.colorbar()
-    plt.show()
-
-    res_tot = res_khikhibar_phiphi #+ res_khiphi_khiphi + res_khikhi_khikhi + res_khikhibar_khikhibar
-
-    I_f = interpolate_I(z, pz, res_tot)
-
-    z = np.linspace(-zmax, zmax, 101)
-    pz = np.linspace(-pmax, pmax, 101)
-
-    pz_mesh, z_mesh = np.meshgrid(pz, z)
-
-    print(I_f((-zmax, -pmax)))
-
-    plt.imshow(I_f((z_mesh, pz_mesh)))
-    plt.show()
-
-    r_a_list = np.zeros(len(v_w_list))
-
-    for index, v_w in enumerate(v_w_list):
-        A_sols_in, A_sols_out = solve_A(z_sols_in, p_sols_in, z_sols_out, p_sols_out, I_f, lam, lam_out, zmax, m_chi_in, Temp, v_w, g)
-
-        # plot_A(A_sols_in, A_sols_out, z_sols_in, z_sols_out, p_sols_in, p_sols_out, True)
-
-        z_all = np.vstack((z_sols_in, z_sols_out))
-        p_all = np.vstack((p_sols_in, p_sols_out))
-        A_all = np.vstack((A_sols_in, A_sols_out))
-
-        Amax = np.amax([A_sols_in.max(), A_sols_out.max()])
-
-        # # f = interp2d(z_all.flat, p_all.flat, A_all.flat, kind="linear", bounds_error=False)
-        # f = CloughTocher2DInterpolator(list(zip((z_all*10**3).flat, (p_all*10**-3).flat)), A_all.flat)
-
-        # dlon, dlat = 1.2, .2
-        # # xlon = np.linspace(min(lon.flat), max(lon.flat), 20)
-        # # xlat = np.linspace(min(lat.flat), max(lat.flat), 20)
-
-        # xlon = np.linspace(-0.5, 0.5, 200)
-        # xlat = np.linspace(-80, 80, 200)
-
-        # # the next few lines are because there seems to be a bug in interp2d
-        # #  instead one would just want to use   r = interp2d(X.flat, Y.flat) (where X,Y are as below)
-        # #  but for the version of scipy I'm using ('0.13.3'), this throws an exception.
-        # r = np.zeros((len(xlon), len(xlat)))
-        # for i, rlat in enumerate(xlat):
-        #     # print(i)
-        #     for j, rlon in enumerate(xlon):
-        #         r[j,i] = f(rlon, rlat)
-
-        # # X, Y = np.meshgrid(xlon, xlat)
-        # # r = f(X.flat, Y.flat)
-        # # print(-1)
-        # im=plt.imshow(r,
-        #            extent=[-0.5, 0.5, -80, 80],aspect=6*10**-3,
-        #            vmin=1, vmax=Amax)
-        # cbar = plt.colorbar(im)
-        # # plt.scatter(lon.flat, lat.flat, color='k')
-        # plt.show()
-
-        pz_endlist = p_sols_out[:, 0]
-        A_endlist = A_sols_out[:, 0]
-        A_interp = interpolate_A_in(A_endlist, -pz_endlist)
-
-        n_chi = number_density(f_chi, A_interp, g, m_chi_in, Temp)
-        print(n_chi)
-        n_chi_and_chibar = n_chi*2
-
-        dm = DM_abundance(n_chi_and_chibar, m_chi_in, Temp)
-        print(dm)
-
-        r_a_list[index] = dm
-
-    print(r_a_list)
-    print(v_w_list)
-
-    plt.plot(v_w_list, r_a_list)
-    # plt.ylabel("$\Omega_{DM} h^2$")
-    plt.xlabel("$v_w$")
-    plt.yscale("log")
-    plt.savefig("dm_abundance_v.pdf")
-    plt.show()
-
-    return r_a_list
-
-
 def plot_A(A_sols_in, A_sols_out, z_sols_in, z_sols_out, p_sols_in, p_sols_out, plot_trajectories=False):
     Amax = np.amax([A_sols_in.max(), A_sols_out.max()])
 
@@ -1263,47 +1146,6 @@ def dm_abundance(Tin, Tout, T0, m_chi_in, m_phi, v_w, g, y, zmax, pmax, channels
 # DM_total, DM_bub, DM_drop = DM_bubble_droplet_comparison(44*Temp_scale[-1], Temp_scale[-1], v_wall, alpha_ns[0], g, y, Tcrit_frac)
 # DM_total, DM_bub, DM_drop = DM_bubble_droplet_comparison(45*Temp_scale[-1], Temp_scale[-1], v_wall, alpha_ns[0], g, y, Tcrit_frac)
 
-# exit()
-
-# run specific value
-# m_chi_in = 32*10**3
-# Temp_scale = 10**3
-# DM_bub, DM_drop, Tout_drop = DM_bubble_droplet_comparison(m_chi_in, Temp_scale, v_wall, alpha_n, g, y)
-# # plt.plot(Tout_drop/Tout_drop[-1], DM_drop/DM_bub, label=r"$\alpha_n={},v_w={}$".format(alpha_n, v_wall))
-# plt.plot(Tout_drop/Tout_drop[-1], DM_drop/DM_bub, label=r"T={},m_chi={}".format(Temp_scale, m_chi_in))
-
-# v_wall = 0.1
-# alpha_n = 0.3
-# DM_bub, DM_drop, Tout_drop = DM_bubble_droplet_comparison(m_chi_in, Temp_scale, v_wall, alpha_n, g, y)
-# plt.plot(Tout_drop, DM_drop/DM_bub, label=r"$\alpha_n={},v_w={}$".format(alpha_n, v_wall))
-# alpha_n = 0.1
-# DM_bub, DM_drop, Tout_drop = DM_bubble_droplet_comparison(m_chi_in, Temp_scale, v_wall, alpha_n, g, y)
-# plt.plot(Tout_drop, DM_drop/DM_bub, label=r"$\alpha_n={},v_w={}$".format(alpha_n, v_wall))
-# plt.ylabel("DM_droplet/DM_bubble")
-# plt.xlabel("T_out_drop")
-# plt.yscale("log")
-# plt.legend()
-# plt.savefig("bub_droplet_DM_difference_for_Tout.pdf")
-# plt.show()
-
-# exit()
-
-# VELOCITY DEPENDENCE CALCULATION
-# in GeVs
-# m_chi_in = 32*10**3
-# Temp = 10**3
-# v_w = 0.01
-# zmax = 0.5 * 10**-3
-# pmax = 80 * 10**3
-# g = 2
-# m_phi = 10**3
-# y = 2
-# v_w_list = np.arange(1, 11)*0.01
-# r_a_list = velocity_dependence(Temp, m_chi_in, m_phi, v_w_list, g, y, zmax, pmax)
-# print(v_w_list)
-# print(r_a_list)
-# exit()
-
 # MASS DEPENDENCE CALCULATION
 # in GeVs
 # m_chi_in = 32*10**3
@@ -1320,33 +1162,3 @@ def dm_abundance(Tin, Tout, T0, m_chi_in, m_phi, v_w, g, y, zmax, pmax, channels
 #     dm_list[i] = dm_abundance(Temp, m_chi_in, m_phi, v_w, g, y, zmax, pmax)
 # print(m_chi_in_list, dm_list)
 # exit()
-
-# Temp = np.logspace(1, 6, num=6)
-# v_w = 0.44
-# g = 2
-# y = 2
-# m_chi_in_list = (np.arange(43, 70))
-# dm = dm_T_m_for_v(Temp, m_chi_in_list, v_w, g, y)
-# exit()
-
-#
-# Tin = 10**3
-# T0 = Tin
-# Tout = Tin
-# v_w = 0.01
-# zmax = 0.5 / Tin
-# pmax = 80 * Tin
-# g = 2
-# m_phi = Tin
-# y = 200
-# m_chi_in_list = (np.arange(32, 43)) * Tin
-# m_chi_in = 32 * Tin
-# Tout_list = np.linspace(0.2, 1, 9)[::-1]
-# dm_list = np.empty((len(Tout_list)))
-
-
-# for i, Tout_perc in enumerate(Tout_list):
-#     print(Tout_perc)
-#     Tout = Tin/Tout_perc
-#     dm_list[i] = dm_abundance(Tin, Tout, T0, m_chi_in, m_phi, v_w, g, y, zmax, pmax)
-#     print("mass", Tout_perc, "dm abundance", dm_list[i])
