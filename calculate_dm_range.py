@@ -4,10 +4,8 @@ import os
 
 import numpy as np
 from pttools.models import BagModel
-from scipy.optimize import minimize_scalar
 
 from filtering_diffA_boosted import alpha_min, dm_abundance, find_T_vp_from_bubble, DM_bubble_droplet_comparison
-from find_vw import find_vw, max_al, min_al
 
 
 def dm_T_m_for_v_bd(model, Temp_range, m_chi_range_div_Temp, alpha_n, v_w, g, y, Tcrit_frac=None, channels=None):

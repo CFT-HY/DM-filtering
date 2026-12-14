@@ -5,7 +5,6 @@ import pickle
 from filtering_diffA_boosted import alpha_min, alpha_max, DM_bubble_droplet_comparison
 from calculate_dm_range import dm_T_m_for_v_bd
 import argparse
-from find_vw import find_vw
 
 
 def find_mchi_range(model, Temp_scale, v_wall, alpha_n, g, y, Tcrit_frac, method=DM_bubble_droplet_comparison):
