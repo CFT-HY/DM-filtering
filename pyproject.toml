@@ -1,0 +1,37 @@
+[build-system]
+requires = [
+    "setuptools>=64",
+    "setuptools_scm[toml]>=8",
+]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools]
+py-modules = []
+
+[project]
+name = "DM-filtering"
+authors = [
+    {name = "Satumaaria Sukuvaara", email = "satumaaria.sukuvaara@helsinki.fi"}
+]
+description = "A package for Filtered DM."
+license = "MIT"
+classifiers = [
+    "Topic :: Scientific/Engineering :: Physics",
+]
+requires-python = ">=3.12"
+dependencies = [
+    "matplotlib>=3.11.2",
+    "numba>=0.68.0",
+    "numpy>=2.5.4",
+    "scipy>=1.18.1",
+    "pttools-gw @ git+https://github.com/CFT-HY/pttools.git@91df54f5a69112f8b5abfe470d6194bc4b574cc2"
+]
+readme = "README.md"
+dynamic = ["version"]
+
+[project.optional-dependencies]
+
+[project.urls]
+Repository = "https://github.com/CFT-HY/DM-filtering/"
+
+[tool.setuptools_scm]
