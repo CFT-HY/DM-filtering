@@ -186,6 +186,18 @@ def dAdlambda(A, lam, mchi_in, Temp, v_w, g, z_func, pz_func, I):
     return dAdl
 
 
+def dAdlambda_clean(A, lam, mchi_in, Temp, v_w, g, z_func, pz_func, I):
+    """
+    Sets up the the differential equation so it can be solved by odeint
+    """
+    z = z_func(lam)
+    pz = pz_func(lam)
+    dAdl = mass_chi(z, mchi_in, Temp) * (v_w/Temp) * derivativez_mass_chi(z, mchi_in, Temp) * A \
+            - (A-1) * g * 2*np.pi/Temp * I((z, pz)) * np.exp(-v_w*pz/Temp)
+
+    return dAdl
+
+
 def solve_A(z_sols_in, p_sols_in, z_sols_out, p_sols_out, I, lam_in, zmax, m_chi_in, Temp, v_w, g):
 
     A_sols_in = np.zeros((len(z_sols_in), len(lam_in[0])))
@@ -343,13 +355,13 @@ def I_khikhibar_phiphi(pxy, p2, pz, mchi, mphi, y, Temp):
 
     Integrand = (
         Temp / np.sqrt(pxy**2 + pz**2)
-        # * np.exp(-(p2**2)/(2 * mchi * Temp) + (-(pxy**2)) / (2*mchi*Temp))
         * np.exp(
-                (- np.sqrt(pxy**2 + pz**2 + mchi**2)
-                 - np.sqrt(p2**2 + mchi**2)
-                 + np.sqrt(pz**2 + mchi**2)
-            )/Temp
-            )
+            (
+                -np.sqrt(pxy**2 + pz**2 + mchi**2)
+                - np.sqrt(p2**2 + mchi**2)
+                + np.sqrt(pz**2 + mchi**2)
+            ) / Temp
+        )
         * pxy
     ) * (
         p2 / np.sqrt(mchi**2 + p2**2) * (Gp - Gm)
@@ -369,6 +381,37 @@ def G_khikhi_khikhi(s, mchi, mphi, y):
           (mphi**2*(-4*mchi**2 + mphi**2 + s)) + 4*(-4*mchi**2 + mphi**2)*np.log(mphi**2/(-4*mchi**2 + mphi**2 + s)) + 
           (2*(mphi**4 + 4*mchi**2*s + mphi**2*(-4*mchi**2 + s))*np.log((-4*mchi**2 + mphi**2 + s)/mphi**2))/
            (-4*mchi**2 + 2*mphi**2 + s)))/(4.*np.pi*(1 - (4*mchi**2)/s)*s)
+    return G
+
+
+def G_khikhi_khikhi_formatted(s, mchi, mphi, y):
+    """
+    G = sigma*F for the process khi khibar -> phi phi.
+    Calculated in Mathematica.
+    """
+
+    G = y**4 * (
+        np.sqrt(-4 * mchi**2 + s) / np.sqrt(s)
+        * (
+            4 * mchi**2
+            - s
+            - (
+                2
+                * (4 * mchi**2 - s)
+                * (16 * mchi**4 + 2 * mphi**4 + mphi**2 * (-12 * mchi**2 + s))
+            )
+            / (mphi**2 * (-4 * mchi**2 + mphi**2 + s))
+            + 4
+            * (-4 * mchi**2 + mphi**2)
+            * np.log(mphi**2 / (-4 * mchi**2 + mphi**2 + s))
+            + (
+                2
+                * (mphi**4 + 4 * mchi**2 * s + mphi**2 * (-4 * mchi**2 + s))
+                * np.log((-4 * mchi**2 + mphi**2 + s) / mphi**2)
+            )
+            / (-4 * mchi**2 + 2 * mphi**2 + s)
+        )
+    ) / (4 * np.pi * (1 - (4 * mchi**2) / s) * s)
     return G
 
 
@@ -400,11 +443,12 @@ def I_khikhi_khikhi(pxy, p2, pz, mchi, mphi, y, Temp):
     Integrand = (
         Temp / np.sqrt(pxy**2 + pz**2)
         * np.exp(
-                (- np.sqrt(pxy**2 + pz**2 + mchi**2)
-                 - np.sqrt(p2**2 + mchi**2)
-                 + np.sqrt(pz**2 + mchi**2)
-                )/Temp
-            )
+            (
+                -np.sqrt(pxy**2 + pz**2 + mchi**2)
+                - np.sqrt(p2**2 + mchi**2)
+                + np.sqrt(pz**2 + mchi**2)
+            ) / Temp
+        )
         * pxy
     ) * (
         p2 / np.sqrt(mchi**2 + p2**2) * (Gp - Gm)
@@ -427,6 +471,28 @@ def G_khikhibar_khikhibar(s, mchi, mphi, y):
     return G
 
 
+def G_khikhibar_khikhibar_formatted(s, mchi, mphi, y):
+    """
+    G = sigma*F for the process khi khibar -> phi phi.
+    Calculated in Mathematica.
+    """
+    G = y**4 * (
+        (2 * (-4 * mchi**2 + s) ** 3) / (mphi**2 - s) ** 2
+        - (
+            2 * (4 * mchi**2 - s)
+            * (16 * mchi**4 + 2 * mphi**4 + mphi**2 * (-12 * mchi**2 + s))
+        ) / (mphi**2 * (-4 * mchi**2 + mphi**2 + s))
+        + 4 * (-4 * mchi**2 + mphi**2) * np.log(mphi**2 / (-4 * mchi**2 + mphi**2 + s))
+        + 2 * (
+            -16 * mchi**4
+            + s**2
+            + (4 * mchi**2 * (-4 * mchi**2 + s) + mphi**2 * (4 * mchi**2 + s))
+            * np.log(mphi**2 / (-4 * mchi**2 + mphi**2 + s))
+        ) / (mphi**2 - s)
+    ) / (8 * np.pi * np.sqrt((s - 4 * mchi**2) * s))
+    return G
+
+
 def G_khikhibar_khikhibar_reg(s, mchi, mphi, y, eps):
     G = ((y**4*((-4*mchi**2 + s)**3/(eps**2 + (mphi**2 - s)**2) + 
           (-2*(mchi**2 - s)*(4*mchi**2 - s)*(4*mchi**2 + s) + 4*eps*mchi**2*(4*mchi**2 - 3*s)*arccot(eps/mchi**2) + 
@@ -437,6 +503,41 @@ def G_khikhibar_khikhibar_reg(s, mchi, mphi, y, eps):
               (-eps**2 + (-4*mchi**2 + mphi**2)**2)*np.arctan((-4*mchi**2 + mphi**2 + s)/eps) +
               eps*(-4*mchi**2 + s + (-4*mchi**2 + mphi**2)*
                   (np.log(eps**2 + mphi**4) - np.log(eps**2 + (-4*mchi**2 + mphi**2 + s)**2))))/eps))/(4.*np.pi))/ np.sqrt((s - 4* mchi**2) *s)
+    return G
+
+
+def G_khikhibar_khikhibar_reg_formatted(s, mchi, mphi, y, eps):
+    G = y**4 * (
+        (-4 * mchi**2 + s) ** 3 / (eps**2 + (mphi**2 - s) ** 2)
+        + (
+            -2 * (mchi**2 - s) * (4 * mchi**2 - s) * (4 * mchi**2 + s)
+            + 4 * eps * mchi**2 * (4 * mchi**2 - 3 * s) * arccot(eps / mchi**2)
+            + 4 * eps * mchi**2 * (4 * mchi**2 - 3 * s) * np.arctan((3 * mchi**2 - s) / eps)
+            + (
+                4 * mchi**6
+                - 7 * mchi**4 * s
+                + 4 * mchi**2 * (-eps + s) * (eps + s)
+                - s * (eps**2 + s**2)
+            ) * (
+                np.log(eps**2 + mchi**4)
+                - np.log(eps**2 + (-3 * mchi**2 + s) ** 2)
+            )
+        ) / (2 * (eps**2 + (mchi**2 - s) ** 2))
+        + (
+            (eps**2 - (-4 * mchi**2 + mphi**2) ** 2) * arccot(eps / mphi**2)
+            + (-(eps**2) + (-4 * mchi**2 + mphi**2) ** 2)
+            * np.arctan((-4 * mchi**2 + mphi**2 + s) / eps)
+            + eps * (
+                -4 * mchi**2
+                + s
+                + (-4 * mchi**2 + mphi**2)
+                * (
+                    np.log(eps**2 + mphi**4)
+                    - np.log(eps**2 + (-4 * mchi**2 + mphi**2 + s) ** 2)
+                )
+            )
+        ) / eps
+    ) / (4 * np.pi * np.sqrt((s - 4 * mchi**2) * s))
     return G
 
 
@@ -518,6 +619,43 @@ def G_khiphi_khiphi(s, mchi, mphi, y):
     return G
 
 
+def G_khiphi_khiphi_formatted(s, mchi, mphi, y):
+    G = y**4 * (
+        (-4 * mchi**2 + mphi**2) ** 2 * (mchi**2 - s) ** 2
+        / (mchi**2 + 2 * mphi**2 - s)
+        - (-4 * mchi**2 + mphi**2) ** 2 * (mchi**2 - s) ** 2 * s
+        / ((-(mchi**2) + mphi**2) ** 2 - mchi**2 * s)
+        + (
+            (mchi**2 - s)
+            * (mphi**4 + (mchi**2 - s) ** 2 - 2 * mphi**2 * (mchi**2 + s)) ** 2
+        ) / (2 * s**2)
+        + (
+            (mphi**4 + (mchi**2 - s) ** 2 - 2 * mphi**2 * (mchi**2 + s))
+            * (
+                mphi**4
+                - 2 * mphi**2 * (3 * mchi**2 + s)
+                + (3 * mchi**2 + s) * (mchi**2 + 3 * s)
+            )
+        ) / s
+        + (mchi**2 - s) * (
+            15 * mchi**4
+            - 16 * mchi**2 * mphi**2
+            - 2 * mphi**4
+            + 18 * mchi**2 * s
+            - s**2
+        )
+        * np.log(
+            ((mchi**2 + 2 * mphi**2 - s) * s)
+            / ((- mchi**2 + mphi**2) ** 2 - mchi**2 * s)
+        )
+    ) / (
+        8 * np.pi
+        * (mchi**2 - s) ** 2
+        * np.sqrt(mphi**4 + (mchi**2 - s) ** 2 - 2 * mphi**2 * (mchi**2 + s))
+    )
+    return G
+
+
 def G_khiphi_khiphi_reg(s, mchi, mphi, y, eps):
     G = ((y**4*(((mchi**2 - s)*(mphi**4 + (mchi**2 - s)**2 - 2*mphi**2*(mchi**2 + s))**2)/s**2 + 
            (2*(mphi**4 + (mchi**2 - s)**2 - 2*mphi**2*(mchi**2 + s))*
@@ -536,6 +674,95 @@ def G_khiphi_khiphi_reg(s, mchi, mphi, y, eps):
            np.log((mchi**8 - 4*mchi**2*mphi**6 + mphi**8 - 2*mchi**6*s + eps**2*s**2 + mchi**4*s**2 + 
                 mphi**4*(6*mchi**4 - 2*mchi**2*s) - 4*mphi**2*(mchi**6 - mchi**4*s))/s**2)))/
        (eps**2 + mchi**4 - 2*mchi**2*s + s**2)) / (16*np.pi) / np.sqrt(mphi**4 + (mchi**2 - s)**2 - 2 *mphi**2 *(mchi**2 + s))
+    return G
+
+
+def G_khiphi_khiphi_reg_formatted(s, mchi, mphi, y, eps):
+    G = y**4 * (
+        (
+            (mchi**2 - s)
+            * (mphi**4 + (mchi**2 - s) ** 2 - 2 * mphi**2 * (mchi**2 + s)) ** 2
+        ) / s**2
+        + (
+            2
+            * (mphi**4 + (mchi**2 - s) ** 2 - 2 * mphi**2 * (mchi**2 + s))
+            * (-2 * mchi**4 + 14 * mchi**2 * s + 3 * s * (-2 * mphi**2 + s))
+        ) / s
+        + (
+            2 * (
+                15 * mchi**8
+                + 4 * eps**2 * mphi**4
+                + 4 * eps**2 * mchi**2 * s
+                - 30 * mchi**6 * s
+                - 2 * eps**2 * s**2
+                - 2
+                * mchi**2
+                * mphi**2
+                * (13 * eps**2 + 3 * mchi**4 - 6 * mchi**2 * s + 3 * s**2)
+                + mchi**4 * (43 * eps**2 + 15 * s**2)
+            )
+            * np.arctan((-(mchi**2) - 2 * mphi**2 + s) / eps)
+        ) / eps
+        + (
+            2 * (
+                15 * mchi**8
+                + 4 * eps**2 * mphi**4
+                + 4 * eps**2 * mchi**2 * s
+                - 30 * mchi**6 * s
+                - 2 * eps**2 * s**2
+                - 2
+                * mchi**2
+                * mphi**2
+                * (13 * eps**2 + 3 * mchi**4 - 6 * mchi**2 * s + 3 * s**2)
+                + mchi**4 * (43 * eps**2 + 15 * s**2)
+            )
+            * np.arctan(
+                (mchi**4 - 2 * mchi**2 * mphi**2 + mphi**4 - mchi**2 * s)
+                / (eps * s)
+            )
+        ) / eps
+        + (
+            9 * mchi**6
+            + 4 * mphi**4 * (mchi**2 - s)
+            - eps**2 * s
+            + 13 * mchi**4 * s
+            + s**3
+            + 4 * mphi**2 * (eps**2 - 4 * mchi**4 + 3 * mchi**2 * s + s**2)
+            - mchi**2 * (19 * eps**2 + 23 * s**2)
+        ) * np.log(
+            eps**2
+            + mchi**4
+            + 4 * mphi**4
+            + 4 * mphi**2 * (mchi**2 - s)
+            - 2 * mchi**2 * s
+            + s**2
+        )
+        - (
+            9 * mchi**6
+            + 4 * mphi**4 * (mchi**2 - s)
+            - eps**2 * s
+            + 13 * mchi**4 * s
+            + s**3
+            + 4 * mphi**2 * (eps**2 - 4 * mchi**4 + 3 * mchi**2 * s + s**2)
+            - mchi**2 * (19 * eps**2 + 23 * s**2)
+        ) * np.log(
+            (
+                mchi**8
+                - 4 * mchi**2 * mphi**6
+                + mphi**8
+                - 2 * mchi**6 * s
+                + eps**2 * s**2
+                + mchi**4 * s**2
+                + mphi**4 * (6 * mchi**4 - 2 * mchi**2 * s)
+                - 4 * mphi**2 * (mchi**6 - mchi**4 * s)
+            ) / s**2
+        )
+    ) / (
+        16 * np.pi
+        * (eps**2 + mchi**4 - 2 * mchi**2 * s + s**2)
+        * np.sqrt(mphi**4 + (mchi**2 - s) ** 2 - 2 * mphi**2 * (mchi**2 + s))
+    )
+
     return G
 
 
@@ -579,11 +806,12 @@ def I_khiphi_khiphi(pxy, p2, pz, mchi, mphi, y, Temp):
     Integrand = (
         Temp / np.sqrt(pxy**2 + pz**2)
         * np.exp(
-                (- np.sqrt(pxy**2 + pz**2 + mchi**2)
-                 - np.sqrt(p2**2 + mphi**2)
-                 + np.sqrt(pz**2 + mchi**2)
-                )/Temp
-            )
+            (
+                -np.sqrt(pxy**2 + pz**2 + mchi**2)
+                - np.sqrt(p2**2 + mphi**2)
+                + np.sqrt(pz**2 + mchi**2)
+            ) / Temp
+        )
         * pxy
     ) * (
         p2 / np.sqrt(mphi**2 + p2**2) * (Gp - Gm)
@@ -637,10 +865,12 @@ def integrate_2D_point(Int, z_point, pz_point, m_chi_in, mphi, y, Temp, pxy_max,
 
     m_chi = mass_chi(z_point, m_chi_in, Temp)
 
-    res = dblquad(Int,
-                    p2lim[0], p2lim[1],
-                    pxylim[0], pxylim[1],
-                    args=(pz_point, m_chi, mphi, y, Temp))[0]
+    res = dblquad(
+        Int,
+        p2lim[0], p2lim[1],
+        pxylim[0], pxylim[1],
+        args=(pz_point, m_chi, mphi, y, Temp),
+    )[0]
     # print(j, time.time()-t1)
 
     return res
@@ -685,10 +915,12 @@ def number_density(f, A_interp, g, m_chi, Temp):
     pxylim = (0, Temp*200)
     pzlim = (0, Temp*200)  # multiplying by 2 to get the negative pz
 
-    n = 2 * g / (2*np.pi)**2 * dblquad(f,
-                                pzlim[0], pzlim[1],
-                                pxylim[0], pxylim[1],
-                                args=(m_chi, Temp, A_interp))[0]
+    n = 2 * g / (2*np.pi)**2 * dblquad(
+        f,
+        pzlim[0], pzlim[1],
+        pxylim[0], pxylim[1],
+        args=(m_chi, Temp, A_interp)
+        )[0]
     return n
 
 
@@ -914,7 +1146,7 @@ def dm_abundance(Temp, m_chi_in, m_phi, v_w, g, y, zmax, pmax):
 
     A_sols_in, A_sols_out = solve_A(z_sols_in, p_sols_in, z_sols_out, p_sols_out, I_f, lam, zmax, m_chi_in, Temp, v_w, g)
 
-    # plot_A(A_sols_in, A_sols_out, z_sols_in, z_sols_out, p_sols_in, p_sols_out, True)
+    plot_A(A_sols_in, A_sols_out, z_sols_in, z_sols_out, p_sols_in, p_sols_out, True)
 
     pz_endlist = p_sols_out[:, 0]
     A_endlist = A_sols_out[:, 0]
@@ -983,23 +1215,23 @@ def dm_T_m_for_v(Temp_range, m_chi_range_div_Temp, v_w, g, y):
 # print(m_chi_in_list, dm_list)
 # exit()
 
-Temp = np.logspace(1, 6, num=6)
-v_w = 0.44
-g = 2
-y = 2
-m_chi_in_list = (np.arange(43, 70))
-dm = dm_T_m_for_v(Temp, m_chi_in_list, v_w, g, y)
-exit()
+# Temp = np.logspace(1, 6, num=6)
+# v_w = 0.44
+# g = 2
+# y = 2
+# m_chi_in_list = (np.arange(43, 70))
+# dm = dm_T_m_for_v(Temp, m_chi_in_list, v_w, g, y)
+# exit()
 
 #
-Temp = 10**4
-v_w = 0.24
+Temp = 10**3
+v_w = 0.01
 zmax = 0.5 / Temp#10**-3
 pmax = 80 * Temp #10**3
 g = 2
 m_phi = Temp #10**3
 y = 2
-m_chi_in_list = (np.arange(42, 50))* Temp #10**3
+m_chi_in_list = (np.arange(32, 33))* Temp #10**3
 dm_list = np.empty((len(m_chi_in_list)))
 for i, m_chi_in in enumerate(m_chi_in_list):
     print(m_chi_in)
