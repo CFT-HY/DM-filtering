@@ -1,24 +1,29 @@
 import numpy as np
 import matplotlib.pyplot as plt
-import pickle
 import numba
-from scipy.interpolate import interp1d, RegularGridInterpolator, interp2d, LinearNDInterpolator, CloughTocher2DInterpolator
+from scipy.interpolate import interp1d, RegularGridInterpolator, LinearNDInterpolator
 from scipy.integrate import odeint, tplquad, dblquad, quad
 from matplotlib import cm
 import time
 from pttools.bubble import Bubble, Phase
-from pttools.bubble.alpha import alpha_n_max_bag
+from pttools.bubble.alpha.alpha_limits_bag import alpha_n_max_bag
+from pttools.bubble import DEFAULT_FLUID_INTEGRATE_METHOD, CS2_BAG_SCALAR_PTR, DF_DTAU_PTR_BAG
 from pttools.models import BagModel
+from pttools.bubble.v_plus import v_plus as v_p
 from droplet import Droplet
 from scipy.optimize import minimize_scalar
 
-
 def f_amax(alpha_n, v_wall, model):
+    """
+    Helper function for finding smaximum alpha_n from pttools.
+    """
     try:
         bubble = Bubble(model, v_wall=v_wall, alpha_n=alpha_n)
-        v_plasma = np.amax(bubble.v)
-        v_plus = -(v_plasma-v_wall)/(1-v_wall*v_plasma)
-        droplet = Droplet(model, v_wall=-v_plus, w_outside=bubble.wn)
+        ap = model.alpha_plus(bubble.wp, bubble.wm)
+        v_plus = v_p(v_wall, ap, "Deflagration")
+        Tn = model.temp(bubble.wn, Phase.SYMMETRIC)
+        nucT_w_droplet = model.w(temp=Tn, phase=Phase.BROKEN)
+        droplet = Droplet(model, v_wall=-v_plus, w_outside=nucT_w_droplet)
         if any(droplet.xi > 0):
             return 0
         return -alpha_n
@@ -27,6 +32,9 @@ def f_amax(alpha_n, v_wall, model):
 
 
 def f_amin(alpha_n, v_wall, model):
+    """
+    Helper function for finding smallest alpha_n from pttools.
+    """
     try:
         bubble = Bubble(model, v_wall=v_wall, alpha_n=alpha_n)
         return alpha_n
@@ -35,13 +43,44 @@ def f_amin(alpha_n, v_wall, model):
 
 
 def alpha_max(v_wall, model):
-    a_max = alpha_n_max_bag(v_wall)
+    """
+    Find maximum alpha_n for which pttools finds a stable solution.
+
+    Parameters
+    ----------
+    v_wall : np.float
+        Wall velocity
+    model : pttools model object
+        
+
+    Returns
+    -------
+    alpha_n_max : float
+        Maximum value of alpha_n
+    """
+    a_max = alpha_n_max_bag(v_wall, df_dtau_ptr=DF_DTAU_PTR_BAG, ode_method=DEFAULT_FLUID_INTEGRATE_METHOD, cs2_ptr=CS2_BAG_SCALAR_PTR)
     res = minimize_scalar(f_amax, bounds=(0, a_max), args=(v_wall, model))
+    
     return res.x
 
 
 def alpha_min(v_wall, model):
-    a_max = alpha_n_max_bag(v_wall)
+    """
+    Find smallest alpha_n for which pttools finds a stable solution
+
+    Parameters
+    ----------
+    v_wall : np.float
+        Wall velocity
+    model : pttools model object
+
+    Returns
+    -------
+    alpha_n_min : float
+        Smallest value of alpha_n
+    """
+    return model.alpha_n_min_find(safety_factor_alpha=0)
+    a_max = alpha_n_max_bag(v_wall, df_dtau_ptr=DF_DTAU_PTR_BAG, ode_method=DEFAULT_FLUID_INTEGRATE_METHOD, cs2_ptr=CS2_BAG_SCALAR_PTR)
     res = minimize_scalar(f_amin, bounds=(0, a_max), args=(v_wall, model))
     return res.x
 
@@ -75,6 +114,12 @@ def derivativez_mass_chi(z, m_chi_in, Temp):
 
 
 def find_T_vp_from_bubble(model, v_wall, alpha_n, T_scale):
+    """
+    PTtools solver that finds the plasma velocity and temperature
+    profiles in the expansion and droplet stages. Calculates the
+    temperatures inside and outside of bubble in both stages and
+    the plasma velocity on the wall frame.
+    """
     print("temperatures from pttools")
     t_crit = model.T_crit
     print(v_wall, alpha_n)
@@ -86,37 +131,46 @@ def find_T_vp_from_bubble(model, v_wall, alpha_n, T_scale):
     t_minus = model.temp(bubble.wm, Phase.BROKEN)
     t_nuc = model.temp(bubble.wn, Phase.SYMMETRIC)
 
-    v_plasma = np.amax(bubble.v)
-    v_plus = -(v_plasma-v_wall)/(1-v_wall*v_plasma)
+    # plt.plot(bubble.xi, model.temp(bubble.w, bubble.phase))
+    # plt.show()
 
-    # Vb = model.V_b
-    # ab = model.a_b
-    # Tn = model.temp(bubble.wn, Phase.SYMMETRIC)
-    # en = 3*model.a_b*Tn
-    # Tin_d = ((en-Vb)/(3*ab))**(1/4)
-    # print(Tin_d/t_crit)
-    # win_d = model.w(temp=Tin_d, phase=Phase.BROKEN)
-    # Tin_d = Tin_d / t_nuc * T_scale
+    # v_plasma = np.amax(bubble.v)
+    # v_plus = -(v_plasma-v_wall)/(1-v_wall*v_plasma)
+    ap = model.alpha_plus(bubble.wp, bubble.wm)
+    v_plus = v_p(v_wall, ap, "Deflagration")
+
+    Vb = model.V_b
+    ab = model.a_b
+    Tn = model.temp(bubble.wn, Phase.SYMMETRIC)
+    en = 3*model.a_b*Tn
+    Tin_d = ((en-Vb)/(3*ab))**(1/4)
+    print(Tin_d/t_crit)
+
+    en = 3/4*bubble.wn*(1+alpha_n)
+    Tin_d = ((en-Vb)/(3*ab))**(1/4)
+    # nucT_w_droplet = model.w(temp=Tin_d, phase=Phase.BROKEN)
 
     nucT_w_droplet = model.w(temp=t_nuc, phase=Phase.BROKEN)
+    # nucT_w_droplet = bubble.wm
 
     print("finding droplet")
     Td = T_for_droplet(model, -v_plus, nucT_w_droplet)
-    idx = np.argpartition(Td, 3)
+    # idx = np.argpartition(Td, 3)
 
-    id = idx[1]
-    print(id, np.argmin(Td))
-    print(t_nuc, Td[id], Td[np.argmin(Td)], Td[np.argmin(Td)+1])
-    Td_in = Td[id]
+    # id = idx[1]
+    # print(id, np.argmin(Td))
+    # print(t_nuc, Td[id], Td[np.argmin(Td)], Td[np.argmin(Td)+1])
+    # Td_in = Td[id]
+    Td_in = np.min(Td)
     Td = Td[-1]
-
-    print(Td/t_crit)
+    
     Td = Td/t_nuc * T_scale
     Td_in = Td_in/t_nuc * T_scale
-    print(Td_in)
 
     Tout, Tin, T_crit, T0 = scale_Temps(t_plus, t_minus, t_nuc, t_crit, T_scale)
     print("temperatures found")
+    print("Tin", Tin, "Tout", Tout, "Tnuc", T0, "Tcrit", T_crit, "Tin_d", Td_in, "Tout_d", Td)
+    print("v plasma", v_plus)
     return Tin, Tout, T0, T_crit, v_plus, Td, Td_in
 
 
@@ -129,8 +183,67 @@ def scale_Temps(t_plus, t_minus, t_nuc, t_crit, T_scale):
 
 
 def T_for_droplet(model, v_plus, T_out_d):
+    """
+    Finds a the temperatue profile of a PTtools droplet.
+    """
+    print("test", v_plus,  T_out_d)
     droplet = Droplet(model, v_wall=v_plus, w_outside=T_out_d)
-    T = droplet.T
+    # The following fixes a error in pttools 
+    # where the border between symmetric and broken phase
+    # is sometimes found to be one lattice point distance from the rigth place
+    wd = droplet.w
+    phase = droplet.phase
+
+    # f = True
+    # while f:
+
+    #     Tee = droplet.T
+    #     xid = droplet.xi
+    #     Tee = Tee[droplet.phase==Phase.BROKEN]
+    #     xid = xid[droplet.phase==Phase.BROKEN][:-2]
+    #     print(len(Tee))
+    #     phase = droplet.phase[::-1]
+    #     Tee = Tee[:-2]
+    #     print(len(Tee))
+    #     inter = interp1d(xid, Tee, fill_value="extrapolate")
+    #     nlast = len(xid)
+    #     if inter(droplet.xi[nlast])-droplet.T[nlast]>0.001:
+
+    #         for i in range(len(wd)):
+    #             if phase[i] == Phase.BROKEN:
+    #                 phase[i] = Phase.SYMMETRIC
+    #                 break
+    #     f = False
+
+    # T = model.temp(wd, phase[::-1])
+
+    # f = True
+    # while f:
+    #     Tee = T
+    #     xid = droplet.xi
+    #     Tee = Tee[droplet.phase==Phase.SYMMETRIC]
+    #     xid = xid[droplet.phase==Phase.SYMMETRIC][1:]
+    #     print(len(Tee))
+    #     phase = phase[::-1]
+    #     Tee = Tee[1:]
+    #     print(len(Tee))
+    #     inter = interp1d(xid, Tee, fill_value="extrapolate")
+    #     nlast = len(xid)
+    #     if inter(droplet.xi[nlast])-droplet.T[nlast]>0.001:
+
+    #         for i in range(len(wd)):
+    #             if phase[i] == Phase.SYMMETRIC:
+    #                 phase[i] = Phase.BROKEN
+    #                 break
+    #     f = False
+
+    T = model.temp(wd, phase)
+
+    # when fixed in pttools, this will be enough
+    # T = droplet.T
+
+    # plt.plot(droplet.xi, T/model.T_crit)
+    # plt.show()
     return T
 
 
@@ -190,7 +303,6 @@ def lambda_sols(zmax, pmax, m_chi_in, Temp, z_inf, plot=True):
         p_sols_in). The first N_out of these correspond also to the outgoing
         particle paths (defined by z_sols_out and p_sols_out). Npoints gives
         the amount of points on a specific path.
-
     """
     print("finding paths in (z,p_z) space")
 
@@ -259,10 +371,8 @@ def lambda_sols(zmax, pmax, m_chi_in, Temp, z_inf, plot=True):
             if z_last >= zmax and z_last <= zmax*1.5:
                 break
             elif z_last < zmax:
-                # print("make bigger true", z_last<zmax)
                 lam_try *= 4.5
             else:
-                # print("make smaller", z_last<zmax)
                 lam_try /= 1.1
             # if (index>39):
             #     print(z_last, zmax,lam_try[-1])
@@ -281,7 +391,6 @@ def lambda_sols(zmax, pmax, m_chi_in, Temp, z_inf, plot=True):
 
     pmid = p_sols_in[-1, 0]
 
-    # print(p_sols_in[-2, -1],p_sols_in[-1, 0])
     if p_sols_in[-2, -1] > p_sols_in[-1, 0]:
         lam = lam_in
         z_sols_in = z_sols_in
@@ -969,21 +1078,34 @@ def interpolate_f(f, pz, pxy):
     return f_interp
 
 
-def f_chi(pz, pxy, m_chi, Temp, A_interp):
-    return A_interp(pz) * np.exp(-np.sqrt(pz**2 + pxy**2 + m_chi**2)/Temp) * pxy
-
-
 def f_chi_pz(pz, mchi, Temp, A_end):
-    return A_end * Temp * (Temp + np.sqrt(mchi**2 + pz**2)) * np.exp(-np.sqrt(mchi**2 + pz**2)/Temp)
+    # logA = np.log(A_end)
+    # logAexp = logA - np.sqrt(mchi**2 + pz**2)/Temp
+    # Aexp = np.exp(logAexp)
+    # return Aexp * Temp * (Temp + np.sqrt(mchi**2 + pz**2))
+    return np.exp(-np.sqrt(mchi**2 + pz**2)/Temp) * A_end * Temp * (Temp + np.sqrt(mchi**2 + pz**2))
 
 
-def number_density(f, A_end, pz_list, g, m_chi, Temp):
-    fchi_pz = f(pz_list, m_chi, Temp, A_end)
+def number_density(A_end, pz_list, g, m_chi, Temp):
+    fchi_pz = f_chi_pz(pz_list, m_chi, Temp, A_end)
+    
+    # in extreme conditions some of the values at large pz return nan
+    # although actually these values should be very very small
+    # it has been multiplied with the very small number given by the exponent.
+    # Here I check if there's any of these values and remove them from the arrray
+    if np.isnan(fchi_pz[0]):
+        nlist = len(fchi_pz)
+        for i in range(nlist)[::-1]:
+            if np.isnan(fchi_pz[i]):
+                fchi_pz = np.delete(fchi_pz, i)
+                pz_list = np.delete(pz_list, i)
+
     interp_f = interpolate_A_in(fchi_pz, pz_list)
+    # plt.plot(pz_list, interp_f(pz_list))
+    # plt.show()
 
     pzlim = (0, Temp*200)  # multiplying by 2 later to get the negative pz
-    # plt.plot(np.linspace(0,40*Temp,2000), interp_f(np.linspace(0,40*Temp,2000)))
-    # plt.show()
+
     n = 2 * g / (2*np.pi)**2 * quad(
         interp_f,
         pzlim[0], pzlim[1],
@@ -997,13 +1119,8 @@ def DM_abundance(n, m_chi, Temp):
     g_star_0 = 3.9
     pc = 1.054 * 10**(-5)
     n0 = n * g_star_0 * T0**3 / (g_star * Temp**3)
-    a = m_chi * n0 * (5.06*10**13)**3 / pc
-    return a
-
-
-def interpolate_dm(Temp, m_chi, dm):
-    Interp = RegularGridInterpolator((Temp, m_chi), dm, method="slinear", bounds_error=False, fill_value=None)
-    return Interp
+    DM = m_chi * n0 * (5.06*10**13)**3 / pc
+    return DM
 
 
 def plot_A(A_sols_in, A_sols_out, z_sols_in, z_sols_out, p_sols_in, p_sols_out, plot_trajectories=False):
@@ -1049,7 +1166,7 @@ def plot_A(A_sols_in, A_sols_out, z_sols_in, z_sols_out, p_sols_in, p_sols_out, 
     plt.show()
 
 
-def dm_abundance(Tin, Tout, T0, m_chi_in, m_phi, v_w, g, y, zmax, pmax, channels="1234"):
+def dm_abundance(Tin, Tout, T0, m_chi_in, m_phi, v_w, g, y, zmax, pmax, channels=None):
     pxy_max = 50*T0
     p2_max = 50*T0
     z_inf = zmax
@@ -1131,15 +1248,15 @@ def dm_abundance(Tin, Tout, T0, m_chi_in, m_phi, v_w, g, y, zmax, pmax, channels
     # plt.plot(-pz_endlist, A_endlist)
     # plt.show()
 
-    n_chi = number_density(f_chi_pz, A_endlist, -pz_endlist, g, m_chi_in, Tin)
-    print(n_chi)
+    n_chi = number_density(A_endlist, -pz_endlist, g, m_chi_in, Tin)
+    print("nchi", n_chi)
 
     n_chi_and_chibar = n_chi*2
 
-    dm = DM_abundance(n_chi_and_chibar, m_chi_in, Tin)
+    dm = DM_abundance(n_chi_and_chibar, m_chi_in, T0)
     print("dm", dm)
 
-    return dm, channels
+    return dm, channels, n_chi_and_chibar
 
 
 # test runs against matti's code
