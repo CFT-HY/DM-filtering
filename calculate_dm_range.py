@@ -5,7 +5,7 @@ import os
 import numpy as np
 from pttools.models import BagModel
 
-from filtering_diffA_boosted import alpha_min, dm_abundance, find_T_vp_from_bubble, DM_bubble_droplet_comparison
+from filtering import alpha_min, dm_abundance, find_T_vp_from_bubble, DM_bubble_droplet_comparison
 
 
 def dm_T_m_for_v_bd(model, Temp_range, m_chi_range_div_Temp, alpha_n, v_w, g, y, Tcrit_frac=None, channels=None):
@@ -115,7 +115,7 @@ def dm_T_m_for_v_sameT(model, Temp_range, m_chi_range_div_Temp, alpha_n, v_w, g,
     return dm, channels
 
 
-def run_mT_range(model, v_wall, Temp_scale, alpha_n, name, Tcrit_frac, mchi_up, savefile, channels=None):
+def run_mT_range(model, v_wall, Temp_scale, alpha_n, sameT, Tcrit_frac, mchi_up, savefile, channels=None):
     """
     Calculates the DM abundance for m_chi/Tn = 25, ..., mchi_up and
     saves the result to a pickle, with g = 2 and y = 2.
@@ -171,7 +171,8 @@ def run_mT_range(model, v_wall, Temp_scale, alpha_n, name, Tcrit_frac, mchi_up, 
     else:
         single_temp = ""
 
-    if name == "_sameT":
+    if sameT:
+        name = "_sameT"
         DM_total, channels = dm_T_m_for_v_sameT(model, Temp_scale, m_chi_range_div_Temp, alpha_n, v_wall, g, y, channels)
         info = (Temp_scale, m_chi_range_div_Temp, alpha_n, v_wall, g, y, Tcrit_frac)
         data = (info, DM_total)
@@ -203,17 +204,16 @@ def main():
                         help="strength of the transition")
     parser.add_argument("-T", "--temperature", type=float,
                         help="Nucleation temperature")
-    parser.add_argument("-m", "--method", type=str,
-                        help="Either '' or '_sameT'", default='')
+    parser.add_argument("-s", "--savefile", type=str, default="./",
+                        help="File where results are saved")
     parser.add_argument("-f", "--Toutd_frac", type=float, default=None,
                         help="Make droplet stage symmetric temperature higher")
     parser.add_argument("-u", "--mchi_upper", type=float, default=45,
                         help="Upper limit of the range of mchi")
-    parser.add_argument("-s", "--savefile", type=str, default="./",
-                        help="File where results are saved")
     parser.add_argument("-c", "--channels", type=str, default=None,
                         help="Numbers of collision term channels eg. '134'")
-
+    parser.add_argument("--sameT", action="store_true",
+                        help="Set temperatures inside and outside to nucleation temperature")
     a_s = 11.65
     a_b = 11.582548
     model = BagModel(a_s=a_s, a_b=a_b)
@@ -224,7 +224,7 @@ def main():
     v_wall = args.vwall
     alpha_n = args.alpha_n
     Temp_scale = args.temperature
-    name = args.method
+    sameT = args.sameT
     Tcrit_frac = args.Toutd_frac
     mchi_up = args.mchi_upper
     savefile = args.savefile
@@ -237,7 +237,7 @@ def main():
 
     print("Tcf", Tcrit_frac)
     # Temp_scale = np.logspace(1, 6, num=6)
-    run_mT_range(model, v_wall, Temp_scale, alpha_n, name, Tcrit_frac, mchi_up, savefile, channels)
+    run_mT_range(model, v_wall, Temp_scale, alpha_n, sameT, Tcrit_frac, mchi_up, savefile, channels)
 
 
 if __name__ == "__main__":

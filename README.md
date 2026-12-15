@@ -18,7 +18,7 @@ Use a version of Python where libstdc++ has GLIBCXX_3.4.32 or newer, otherwise n
 
 ## Usage
 
-The calculations are perfomed in python file `filtering_diffA_boosted.py`. The important methods within are
+The calculations are perfomed in python file `filtering.py`. The important methods within are
 
 * `find_T_vp_from_bubble`, which finds the plasma velocity v\_+ and the temperatures T_{+/-} for the bubble and the droplet
 * `dm_abundance`, which calculates the DM abundance for one set of parameters

@@ -1,8 +1,9 @@
+import os
 import numpy as np
 from pttools.bubble import Bubble, Phase
 from pttools.models import BagModel
 import pickle
-from filtering_diffA_boosted import alpha_min, alpha_max, DM_bubble_droplet_comparison
+from filtering import alpha_min, alpha_max, DM_bubble_droplet_comparison
 from calculate_dm_range import dm_T_m_for_v_bd
 import argparse
 
@@ -143,8 +144,18 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("-v", "--vwall", type=float,
                         help="wall velocity")
+    parser.add_argument("-s", "--savefile", type=str, default="./",
+                            help="File where results are saved")
 
     args = parser.parse_args()
+
+    savefile = args.savefile
+    if not (savefile[0] == "." or savefile[0] == "/"):
+        savefile = "./{}".format(savefile)
+
+    if (os.path.exists(savefile) is False):
+        os.makedirs(savefile)
+
     v_wall = args.vwall
     Temp_scale = np.logspace(1, 6, num=6)
     a_s = 11.65
