@@ -192,7 +192,7 @@ def run_mT_range(model, v_wall, Temp_scale, alpha_n, sameT, Tcrit_frac, mchi_up,
             channels_txt = "_nochannels"
         else:
             channels_txt = "_channels{}".format(channels)
-        with open('{}DM_alpha{}_v{}_{}locked_mrange{}{}{}.pickle'.format(savefile, alpha_n, v_wall, single_temp, Tcrit, name, channels_txt), 'wb') as f:
+        with open('{}DM_alpha{}_v{}_{}locked_mrange{}{}.pickle'.format(savefile, alpha_n, v_wall, single_temp, Tcrit, channels_txt), 'wb') as f:
             pickle.dump(data, f)
 
 
